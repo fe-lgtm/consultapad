@@ -33,7 +33,7 @@ git push -u origin main
    - `NODE_VERSION` = `22`
 5. Haz clic en **Save and Deploy**.
 
-> El proyecto ya incluye `public/_redirects` (soporte SPA) y `public/_headers` (caché y compatibilidad con el popup de inicio de sesión de Google).
+> El proyecto ya incluye `wrangler.jsonc` (enrutamiento SPA para Cloudflare Workers con Static Assets) y `public/_headers` (caché y compatibilidad con el popup de inicio de sesión de Google). No se requiere `public/_redirects`.
 
 ## 3. Paso obligatorio para el login de Secretaría General (Firebase Auth)
 
