@@ -1,0 +1,245 @@
+{
+  "entities": {
+    "PadronMember": {
+      "title": "PadronMember",
+      "description": "Registro individual del Padrón Nacional del Frente Estudiantil con las 16 columnas oficiales y estado opcional de voto político.",
+      "type": "object",
+      "properties": {
+        "rutKey": {
+          "type": "string",
+          "pattern": "^[0-9]{6,9}[0-9K]$",
+          "minLength": 7,
+          "maxLength": 10,
+          "description": "RUT normalizado sin puntos ni guion, en mayúsculas."
+        },
+        "region": { "type": "string", "maxLength": 120 },
+        "nombre": { "type": "string", "minLength": 2, "maxLength": 160 },
+        "nombreNormalizado": { "type": "string", "minLength": 2, "maxLength": 160 },
+        "pronombres": { "type": "string", "maxLength": 60 },
+        "tipoInstitucion": { "type": "string", "maxLength": 120 },
+        "casaEstudios": { "type": "string", "maxLength": 180 },
+        "carreraNivel": { "type": "string", "maxLength": 180 },
+        "generacion": { "type": "string", "maxLength": 40 },
+        "cargoInterno": { "type": "string", "maxLength": 160 },
+        "cargoExterno": { "type": "string", "maxLength": 160 },
+        "rut": { "type": "string", "minLength": 7, "maxLength": 16 },
+        "mail": { "type": "string", "maxLength": 160 },
+        "telefonoContacto": { "type": "string", "maxLength": 60 },
+        "fechaNacimiento": { "type": "string", "maxLength": 40 },
+        "comunaResidencia": { "type": "string", "maxLength": 120 },
+        "comunaElectoral": { "type": "string", "maxLength": 120 },
+        "contactoEmergencia": { "type": "string", "maxLength": 220 },
+        "votoPoliticoEstado": {
+          "type": "string",
+          "enum": ["en_fe", "otro_frente", "sin_registro", "desconocido"]
+        },
+        "votoPoliticoDetalle": { "type": "string", "maxLength": 200 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "rutKey",
+        "region",
+        "nombre",
+        "nombreNormalizado",
+        "pronombres",
+        "tipoInstitucion",
+        "casaEstudios",
+        "carreraNivel",
+        "generacion",
+        "cargoInterno",
+        "cargoExterno",
+        "rut",
+        "mail",
+        "telefonoContacto",
+        "fechaNacimiento",
+        "comunaResidencia",
+        "comunaElectoral",
+        "contactoEmergencia",
+        "votoPoliticoEstado",
+        "votoPoliticoDetalle",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "PoliticalVoteRecord": {
+      "title": "PoliticalVoteRecord",
+      "description": "Registro de voto político indexado por nombre completo en mayúsculas y sin tildes para doble chequeo exacto sin exponer listados.",
+      "type": "object",
+      "properties": {
+        "nameKey": {
+          "type": "string",
+          "pattern": "^[A-Z0-9_]+$",
+          "minLength": 2,
+          "maxLength": 160
+        },
+        "nombreNormalizado": { "type": "string", "minLength": 2, "maxLength": 160 },
+        "enFrenteEstudiantil": { "type": "boolean" },
+        "frenteActual": { "type": "string", "maxLength": 160 },
+        "fuente": { "type": "string", "maxLength": 120 },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "nameKey",
+        "nombreNormalizado",
+        "enFrenteEstudiantil",
+        "frenteActual",
+        "fuente",
+        "updatedAt"
+      ]
+    },
+    "CorrectionRequest": {
+      "title": "CorrectionRequest",
+      "description": "Solicitud de corrección de datos o regularización enviada por una persona militante con historial de cambios.",
+      "type": "object",
+      "properties": {
+        "rutKey": {
+          "type": "string",
+          "pattern": "^[0-9]{6,9}[0-9K]$",
+          "minLength": 7,
+          "maxLength": 10
+        },
+        "rutFormateado": { "type": "string", "minLength": 7, "maxLength": 16 },
+        "nombreReferencia": { "type": "string", "minLength": 2, "maxLength": 160 },
+        "mailContacto": { "type": "string", "maxLength": 160 },
+        "tipo": { "type": "string", "enum": ["correccion", "incorporacion"] },
+        "status": {
+          "type": "string",
+          "enum": ["pendiente", "aprobada", "rechazada", "resuelta"]
+        },
+        "comentario": { "type": "string", "maxLength": 1000 },
+        "notaAdmin": { "type": "string", "maxLength": 1000 },
+        "reviewedBy": { "type": "string", "maxLength": 160 },
+        "changesCount": { "type": "number" },
+        "changes": { "type": "object" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "rutKey",
+        "rutFormateado",
+        "nombreReferencia",
+        "mailContacto",
+        "tipo",
+        "status",
+        "comentario",
+        "notaAdmin",
+        "reviewedBy",
+        "changesCount",
+        "changes",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "VoteChangeRequest": {
+      "title": "VoteChangeRequest",
+      "description": "Registro de personas que marcaron haber iniciado el trámite de cambio de voto político hacia el Frente Estudiantil.",
+      "type": "object",
+      "properties": {
+        "rutKey": {
+          "type": "string",
+          "pattern": "^[0-9]{6,9}[0-9K]$",
+          "minLength": 7,
+          "maxLength": 10
+        },
+        "rutFormateado": { "type": "string", "minLength": 7, "maxLength": 16 },
+        "nombreCompleto": { "type": "string", "minLength": 2, "maxLength": 160 },
+        "nombreNormalizado": { "type": "string", "minLength": 2, "maxLength": 160 },
+        "mail": { "type": "string", "maxLength": 160 },
+        "casaEstudios": { "type": "string", "maxLength": 180 },
+        "region": { "type": "string", "maxLength": 120 },
+        "enPadron": { "type": "boolean" },
+        "estadoPrevioVoto": { "type": "string", "maxLength": 160 },
+        "certificadoConfirmado": { "type": "boolean" },
+        "status": {
+          "type": "string",
+          "enum": ["iniciado", "en_revision", "confirmado", "archivado"]
+        },
+        "notaAdmin": { "type": "string", "maxLength": 500 },
+        "reviewedBy": { "type": "string", "maxLength": 160 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "rutKey",
+        "rutFormateado",
+        "nombreCompleto",
+        "nombreNormalizado",
+        "mail",
+        "casaEstudios",
+        "region",
+        "enPadron",
+        "estadoPrevioVoto",
+        "certificadoConfirmado",
+        "status",
+        "notaAdmin",
+        "reviewedBy",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "AdminUser": {
+      "title": "AdminUser",
+      "description": "Cuenta autorizada de Secretaría General para administración del padrón.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "email": { "type": "string", "minLength": 3, "maxLength": 160 },
+        "nombre": { "type": "string", "maxLength": 160 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "email", "nombre", "createdAt"]
+    },
+    "ImportBatch": {
+      "title": "ImportBatch",
+      "description": "Bitácora de importaciones Excel/CSV realizadas por Secretaría General.",
+      "type": "object",
+      "properties": {
+        "tipo": { "type": "string", "enum": ["padron", "voto_politico", "demo_seed"] },
+        "archivo": { "type": "string", "minLength": 1, "maxLength": 200 },
+        "procesados": { "type": "number" },
+        "nuevos": { "type": "number" },
+        "actualizados": { "type": "number" },
+        "duplicados": { "type": "number" },
+        "importadoPor": { "type": "string", "maxLength": 160 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "tipo",
+        "archivo",
+        "procesados",
+        "nuevos",
+        "actualizados",
+        "duplicados",
+        "importadoPor",
+        "createdAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/padron/{rutKey}": {
+      "schema": { "$ref": "#/entities/PadronMember" },
+      "description": "Registros del padrón nacional indexados por RUT normalizado. Lectura puntual por RUT exacto; listado y escritura exclusivos para Secretaría General."
+    },
+    "/votoPolitico/{nameKey}": {
+      "schema": { "$ref": "#/entities/PoliticalVoteRecord" },
+      "description": "Estado de voto político indexado por nombre normalizado (MAYÚSCULAS SIN TILDES). Lectura puntual por coincidencia exacta; listado y escritura exclusivos para Secretaría General."
+    },
+    "/correctionRequests/{requestId}": {
+      "schema": { "$ref": "#/entities/CorrectionRequest" },
+      "description": "Solicitudes públicas de corrección o incorporación con historial de cambios. Creación pública validada; lectura, listado y gestión exclusivos para Secretaría General."
+    },
+    "/voteChangeRequests/{requestId}": {
+      "schema": { "$ref": "#/entities/VoteChangeRequest" },
+      "description": "Seguimiento de personas que iniciaron el cambio de voto político. Creación pública validada; lectura, listado, gestión y exportación exclusivos para Secretaría General."
+    },
+    "/admins/{uid}": {
+      "schema": { "$ref": "#/entities/AdminUser" },
+      "description": "Directorio de cuentas autorizadas de Secretaría General."
+    },
+    "/importBatches/{batchId}": {
+      "schema": { "$ref": "#/entities/ImportBatch" },
+      "description": "Historial de importaciones de archivos Excel/CSV."
+    }
+  }
+}

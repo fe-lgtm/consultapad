@@ -1,0 +1,294 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Core primitives
+    function incoming() { return request.resource.data; }
+    function existing() { return resource.data; }
+    function isSignedIn() { return request.auth != null; }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidRutKey(rutKey) {
+      return rutKey is string && rutKey.size() >= 4 && rutKey.size() <= 40 && rutKey.matches('^[0-9A-Z_]+$');
+    }
+
+    function isValidNameKey(nameKey) {
+      return nameKey is string && nameKey.size() >= 2 && nameKey.size() <= 160 && nameKey.matches('^[A-Z0-9_]+$');
+    }
+
+    function isAdmin() {
+      return isSignedIn() && (
+        (request.auth.token.email == 'fe@frenteampliochile.cl' && request.auth.token.email_verified == true) ||
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+
+    function isValidPadronMember(data) {
+      return data.keys().hasAll([
+        'rutKey', 'region', 'nombre', 'nombreNormalizado', 'pronombres',
+        'tipoInstitucion', 'casaEstudios', 'carreraNivel', 'generacion',
+        'cargoInterno', 'cargoExterno', 'rut', 'mail', 'telefonoContacto',
+        'fechaNacimiento', 'comunaResidencia', 'comunaElectoral',
+        'contactoEmergencia', 'votoPoliticoEstado', 'votoPoliticoDetalle',
+        'createdAt', 'updatedAt'
+      ]) && data.keys().hasOnly([
+        'rutKey', 'region', 'nombre', 'nombreNormalizado', 'pronombres',
+        'tipoInstitucion', 'casaEstudios', 'carreraNivel', 'generacion',
+        'cargoInterno', 'cargoExterno', 'rut', 'mail', 'telefonoContacto',
+        'fechaNacimiento', 'comunaResidencia', 'comunaElectoral',
+        'contactoEmergencia', 'votoPoliticoEstado', 'votoPoliticoDetalle',
+        'rutVerificado', 'rutAlerta',
+        'createdAt', 'updatedAt'
+      ])
+      && isValidRutKey(data.rutKey)
+      && data.region is string && data.region.size() <= 120
+      && data.nombre is string && data.nombre.size() >= 2 && data.nombre.size() <= 160
+      && data.nombreNormalizado is string && data.nombreNormalizado.size() >= 2 && data.nombreNormalizado.size() <= 160
+      && data.pronombres is string && data.pronombres.size() <= 60
+      && data.tipoInstitucion is string && data.tipoInstitucion.size() <= 120
+      && data.casaEstudios is string && data.casaEstudios.size() <= 180
+      && data.carreraNivel is string && data.carreraNivel.size() <= 180
+      && data.generacion is string && data.generacion.size() <= 40
+      && data.cargoInterno is string && data.cargoInterno.size() <= 160
+      && data.cargoExterno is string && data.cargoExterno.size() <= 160
+      && data.rut is string && data.rut.size() >= 1 && data.rut.size() <= 32
+      && data.mail is string && data.mail.size() <= 160
+      && data.telefonoContacto is string && data.telefonoContacto.size() <= 60
+      && data.fechaNacimiento is string && data.fechaNacimiento.size() <= 40
+      && data.comunaResidencia is string && data.comunaResidencia.size() <= 120
+      && data.comunaElectoral is string && data.comunaElectoral.size() <= 120
+      && data.contactoEmergencia is string && data.contactoEmergencia.size() <= 220
+      && data.votoPoliticoEstado is string && data.votoPoliticoEstado in ['en_fe', 'otro_frente', 'sin_registro', 'desconocido']
+      && data.votoPoliticoDetalle is string && data.votoPoliticoDetalle.size() <= 200
+      && (!('rutVerificado' in data) || data.rutVerificado is bool)
+      && (!('rutAlerta' in data) || (data.rutAlerta is string && data.rutAlerta.size() <= 200))
+      && data.createdAt is timestamp
+      && data.updatedAt is timestamp;
+    }
+
+    function isValidPoliticalVoteRecord(data) {
+      return data.keys().hasAll([
+        'nameKey', 'nombreNormalizado', 'enFrenteEstudiantil', 'frenteActual', 'fuente', 'updatedAt'
+      ]) && data.keys().hasOnly([
+        'nameKey', 'nombreNormalizado', 'enFrenteEstudiantil', 'frenteActual', 'fuente', 'updatedAt'
+      ])
+      && isValidNameKey(data.nameKey)
+      && data.nombreNormalizado is string && data.nombreNormalizado.size() >= 2 && data.nombreNormalizado.size() <= 160
+      && data.enFrenteEstudiantil is bool
+      && data.frenteActual is string && data.frenteActual.size() <= 160
+      && data.fuente is string && data.fuente.size() <= 120
+      && data.updatedAt is timestamp;
+    }
+
+    function isValidCorrectionRequest(data) {
+      return data.keys().hasAll([
+        'rutKey', 'rutFormateado', 'nombreReferencia', 'mailContacto',
+        'tipo', 'status', 'comentario', 'notaAdmin', 'reviewedBy',
+        'changesCount', 'changes', 'createdAt', 'updatedAt'
+      ]) && data.keys().hasOnly([
+        'rutKey', 'rutFormateado', 'nombreReferencia', 'mailContacto',
+        'tipo', 'status', 'comentario', 'notaAdmin', 'reviewedBy',
+        'changesCount', 'changes', 'createdAt', 'updatedAt'
+      ])
+      && isValidRutKey(data.rutKey)
+      && data.rutFormateado is string && data.rutFormateado.size() >= 1 && data.rutFormateado.size() <= 32
+      && data.nombreReferencia is string && data.nombreReferencia.size() >= 2 && data.nombreReferencia.size() <= 160
+      && data.mailContacto is string && data.mailContacto.size() <= 160
+      && data.tipo is string && data.tipo in ['correccion', 'incorporacion']
+      && data.status is string && data.status in ['pendiente', 'aprobada', 'rechazada', 'resuelta']
+      && data.comentario is string && data.comentario.size() <= 1000
+      && data.notaAdmin is string && data.notaAdmin.size() <= 1000
+      && data.reviewedBy is string && data.reviewedBy.size() <= 160
+      && data.changesCount is int && data.changesCount >= 0 && data.changesCount <= 16
+      && data.changes is map && data.changes.size() <= 16
+      && data.createdAt is timestamp
+      && data.updatedAt is timestamp;
+    }
+
+    function isValidVoteChangeRequest(data) {
+      return data.keys().hasAll([
+        'rutKey', 'rutFormateado', 'nombreCompleto', 'nombreNormalizado',
+        'mail', 'casaEstudios', 'region', 'enPadron', 'estadoPrevioVoto',
+        'certificadoConfirmado', 'status', 'notaAdmin', 'reviewedBy',
+        'createdAt', 'updatedAt'
+      ]) && data.keys().hasOnly([
+        'rutKey', 'rutFormateado', 'nombreCompleto', 'nombreNormalizado',
+        'mail', 'casaEstudios', 'region', 'enPadron', 'estadoPrevioVoto',
+        'certificadoConfirmado', 'status', 'notaAdmin', 'reviewedBy',
+        'createdAt', 'updatedAt'
+      ])
+      && isValidRutKey(data.rutKey)
+      && data.rutFormateado is string && data.rutFormateado.size() >= 1 && data.rutFormateado.size() <= 32
+      && data.nombreCompleto is string && data.nombreCompleto.size() >= 2 && data.nombreCompleto.size() <= 160
+      && data.nombreNormalizado is string && data.nombreNormalizado.size() >= 2 && data.nombreNormalizado.size() <= 160
+      && data.mail is string && data.mail.size() <= 160
+      && data.casaEstudios is string && data.casaEstudios.size() <= 180
+      && data.region is string && data.region.size() <= 120
+      && data.enPadron is bool
+      && data.estadoPrevioVoto is string && data.estadoPrevioVoto.size() <= 160
+      && data.certificadoConfirmado is bool
+      && data.status is string && data.status in ['iniciado', 'en_revision', 'confirmado', 'archivado']
+      && data.notaAdmin is string && data.notaAdmin.size() <= 500
+      && data.reviewedBy is string && data.reviewedBy.size() <= 160
+      && data.createdAt is timestamp
+      && data.updatedAt is timestamp;
+    }
+
+    function isValidAdminUser(data) {
+      return data.keys().hasAll(['uid', 'email', 'nombre', 'createdAt'])
+        && data.keys().hasOnly(['uid', 'email', 'nombre', 'createdAt'])
+        && isValidId(data.uid)
+        && data.email is string && data.email.size() >= 3 && data.email.size() <= 160
+        && data.nombre is string && data.nombre.size() <= 160
+        && data.createdAt is timestamp;
+    }
+
+    function isValidImportBatch(data) {
+      return data.keys().hasAll([
+        'tipo', 'archivo', 'procesados', 'nuevos', 'actualizados', 'duplicados', 'importadoPor', 'createdAt'
+      ]) && data.keys().hasOnly([
+        'tipo', 'archivo', 'procesados', 'nuevos', 'actualizados', 'duplicados', 'importadoPor', 'createdAt'
+      ])
+      && data.tipo is string && data.tipo in ['padron', 'voto_politico', 'demo_seed']
+      && data.archivo is string && data.archivo.size() >= 1 && data.archivo.size() <= 200
+      && data.procesados is int && data.procesados >= 0 && data.procesados <= 50000
+      && data.nuevos is int && data.nuevos >= 0 && data.nuevos <= 50000
+      && data.actualizados is int && data.actualizados >= 0 && data.actualizados <= 50000
+      && data.duplicados is int && data.duplicados >= 0 && data.duplicados <= 50000
+      && data.importadoPor is string && data.importadoPor.size() <= 160
+      && data.createdAt is timestamp;
+    }
+
+    // Padrón Nacional: exact-RUT public lookup, admin-only list & write
+    match /padron/{rutKey} {
+      allow get: if isValidRutKey(rutKey);
+      allow list: if isAdmin();
+      allow create: if isAdmin()
+        && isValidRutKey(rutKey)
+        && isValidPadronMember(incoming())
+        && incoming().rutKey == rutKey
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isAdmin()
+        && isValidRutKey(rutKey)
+        && isValidPadronMember(incoming())
+        && incoming().rutKey == existing().rutKey
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'region', 'nombre', 'nombreNormalizado', 'pronombres',
+          'tipoInstitucion', 'casaEstudios', 'carreraNivel', 'generacion',
+          'cargoInterno', 'cargoExterno', 'rut', 'mail', 'telefonoContacto',
+          'fechaNacimiento', 'comunaResidencia', 'comunaElectoral',
+          'contactoEmergencia', 'votoPoliticoEstado', 'votoPoliticoDetalle',
+          'rutVerificado', 'rutAlerta',
+          'updatedAt'
+        ]);
+      allow delete: if isAdmin() && isValidRutKey(rutKey);
+    }
+
+    // Voto político registry: exact normalized name lookup, admin-only list & write
+    match /votoPolitico/{nameKey} {
+      allow get: if isValidNameKey(nameKey);
+      allow list: if isAdmin();
+      allow create: if isAdmin()
+        && isValidNameKey(nameKey)
+        && isValidPoliticalVoteRecord(incoming())
+        && incoming().nameKey == nameKey
+        && incoming().updatedAt == request.time;
+      allow update: if isAdmin()
+        && isValidNameKey(nameKey)
+        && isValidPoliticalVoteRecord(incoming())
+        && incoming().nameKey == existing().nameKey
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'nombreNormalizado', 'enFrenteEstudiantil', 'frenteActual', 'fuente', 'updatedAt'
+        ]);
+      allow delete: if isAdmin() && isValidNameKey(nameKey);
+    }
+
+    // Correction & regularization requests: public create (strict initial state), admin-only review
+    match /correctionRequests/{requestId} {
+      allow get: if isAdmin() && isValidId(requestId);
+      allow list: if isAdmin();
+      allow create: if isValidId(requestId)
+        && isValidCorrectionRequest(incoming())
+        && incoming().status == 'pendiente'
+        && incoming().notaAdmin == ''
+        && incoming().reviewedBy == ''
+        && incoming().changesCount >= 1
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isAdmin()
+        && isValidId(requestId)
+        && isValidCorrectionRequest(incoming())
+        && incoming().rutKey == existing().rutKey
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'status', 'notaAdmin', 'reviewedBy', 'updatedAt'
+        ]);
+      allow delete: if isAdmin() && isValidId(requestId);
+    }
+
+    // Vote change intent tracker: public create (strict initial state), admin-only review & export
+    match /voteChangeRequests/{requestId} {
+      allow get: if isAdmin() && isValidId(requestId);
+      allow list: if isAdmin();
+      allow create: if isValidId(requestId)
+        && isValidVoteChangeRequest(incoming())
+        && incoming().status == 'iniciado'
+        && incoming().notaAdmin == ''
+        && incoming().reviewedBy == ''
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isAdmin()
+        && isValidId(requestId)
+        && isValidVoteChangeRequest(incoming())
+        && incoming().rutKey == existing().rutKey
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'status', 'notaAdmin', 'reviewedBy', 'updatedAt'
+        ]);
+      allow delete: if isAdmin() && isValidId(requestId);
+    }
+
+    // Authorized Secretaría General accounts
+    match /admins/{uid} {
+      allow get: if isSignedIn() && isValidId(uid) && (request.auth.uid == uid || isAdmin());
+      allow list: if isAdmin();
+      allow create: if isAdmin()
+        && isValidId(uid)
+        && isValidAdminUser(incoming())
+        && incoming().uid == uid
+        && incoming().createdAt == request.time;
+      allow update: if isAdmin()
+        && isValidId(uid)
+        && isValidAdminUser(incoming())
+        && incoming().uid == existing().uid
+        && incoming().createdAt == existing().createdAt
+        && incoming().diff(existing()).affectedKeys().hasOnly(['email', 'nombre']);
+      allow delete: if isAdmin() && isValidId(uid);
+    }
+
+    // Import audit batches
+    match /importBatches/{batchId} {
+      allow get: if isAdmin() && isValidId(batchId);
+      allow list: if isAdmin();
+      allow create: if isAdmin()
+        && isValidId(batchId)
+        && isValidImportBatch(incoming())
+        && incoming().createdAt == request.time;
+      allow update: if false;
+      allow delete: if isAdmin() && isValidId(batchId);
+    }
+  }
+}

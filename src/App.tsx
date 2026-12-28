@@ -1,0 +1,87 @@
+import { useEffect, useState } from 'react';
+import { onAuthStateChanged, type User } from 'firebase/auth';
+import { auth, testConnection } from './firebase';
+import { checkIsAuthorizedAdmin } from './services/padronService';
+import { ErrorBoundary } from './components/ErrorBoundary';
+import { Header, type AppView } from './components/Header';
+import { PublicPortal } from './components/PublicPortal';
+import { SecretariaPanel } from './components/SecretariaPanel';
+import { FE_EMAIL } from './utils/text';
+
+export default function App() {
+  const [activeView, setActiveView] = useState<AppView>('public');
+  const [user, setUser] = useState<User | null>(null);
+  const [authReady, setAuthReady] = useState(false);
+  const [isAuthorizedAdmin, setIsAuthorizedAdmin] = useState(false);
+  const [checkingAdmin, setCheckingAdmin] = useState(false);
+
+  useEffect(() => {
+    void testConnection();
+    const unsubscribe = onAuthStateChanged(auth, async (nextUser) => {
+      setUser(nextUser);
+      setAuthReady(true);
+      if (nextUser) {
+        setCheckingAdmin(true);
+        const allowed = await checkIsAuthorizedAdmin(
+          nextUser.uid,
+          nextUser.email,
+          nextUser.emailVerified
+        );
+        setIsAuthorizedAdmin(allowed);
+        setCheckingAdmin(false);
+      } else {
+        setIsAuthorizedAdmin(false);
+        setCheckingAdmin(false);
+      }
+    });
+    return unsubscribe;
+  }, []);
+
+  const handleNavigate = (view: AppView, sectionId?: string) => {
+    setActiveView(view);
+    if (view === 'public' && sectionId) {
+      window.setTimeout(() => {
+        document.getElementById(sectionId)?.scrollIntoView({ behavior: 'smooth' });
+      }, 40);
+    } else {
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+  };
+
+  return (
+    <ErrorBoundary>
+      <div className="min-h-screen flex flex-col bg-[#FAF7F9] text-[#1D0E18]">
+        <Header
+          activeView={activeView}
+          onNavigate={handleNavigate}
+          isAdminSignedIn={Boolean(user && isAuthorizedAdmin)}
+        />
+
+        <div className="flex-1">
+          {activeView === 'public' ? (
+            <PublicPortal />
+          ) : (
+            <SecretariaPanel
+              user={user}
+              authReady={authReady}
+              isAuthorizedAdmin={isAuthorizedAdmin}
+              checkingAdmin={checkingAdmin}
+            />
+          )}
+        </div>
+
+        <footer className="border-t border-[#E5D9DF] bg-white">
+          <div className="max-w-5xl mx-auto px-4 sm:px-6 py-4 flex flex-col sm:flex-row items-center justify-between gap-2 text-xs text-[#614E59]">
+            <p>Padrón Nacional · Frente Estudiantil</p>
+            <a
+              href={`mailto:${FE_EMAIL}`}
+              className="font-mono hover:text-[#7A1B3C] transition-colors"
+            >
+              {FE_EMAIL}
+            </a>
+          </div>
+        </footer>
+      </div>
+    </ErrorBoundary>
+  );
+}

@@ -1,0 +1,6 @@
+{
+  "name": "Padrón Nacional — Frente Estudiantil",
+  "description": "Plataforma de consulta, corrección de datos, verificación de voto político y gestión administrativa del Padrón Nacional del Frente Estudiantil.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
