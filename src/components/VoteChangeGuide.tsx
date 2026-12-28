@@ -4,7 +4,6 @@ import {
   Check,
   CheckCircle2,
   Copy,
-  Mail,
   Send,
 } from 'lucide-react';
 import { buildVoteChangeEmailTemplate, FE_EMAIL, normalizeUpperNoAccents } from '../utils/text';
@@ -95,10 +94,10 @@ export function VoteChangeGuide({
 
   return (
     <div id="guia-cambio" className="space-y-6 pt-2">
-      <div className="rounded-xl border border-[#DFB3C2] bg-[#FAF0F3] p-4 sm:p-5 flex gap-3.5 items-start">
-        <AlertTriangle className="w-5 h-5 text-[#7A1B3C] shrink-0 mt-0.5" />
-        <div className="space-y-1 text-sm leading-relaxed text-[#361128]">
-          <p className="font-semibold text-[#7A1B3C]">
+      <div className="rounded-xl border border-[#DFC1E6] bg-gradient-to-r from-[#FFF1F5] via-[#FAF0FC] to-[#F3ECFF] p-4 sm:p-5 flex gap-3.5 items-start">
+        <AlertTriangle className="w-5 h-5 text-[#B91C4A] shrink-0 mt-0.5" />
+        <div className="space-y-1 text-sm leading-relaxed text-[#311450]">
+          <p className="font-semibold text-[#9F1239]">
             Requisito indispensable antes de enviar el correo
           </p>
           <p>
@@ -237,17 +236,8 @@ export function VoteChangeGuide({
             </pre>
           </div>
         </div>
-        <div className="px-4 py-3 bg-white border-t border-[#E5D9DF] flex flex-wrap items-center justify-between gap-3">
-          <span className="text-xs text-[#614E59]">
-            Recuerda adjuntar el PDF antes de presionar enviar.
-          </span>
-          <a
-            href={template.mailtoUrl}
-            className="inline-flex items-center justify-center gap-2 px-4 py-2.5 min-h-[44px] rounded-xl bg-[#4C1736] text-white text-sm font-medium hover:bg-[#361128] transition-colors whitespace-nowrap"
-          >
-            <Mail className="w-4 h-4" />
-            Abrir en mi correo
-          </a>
+        <div className="px-4 py-3 bg-white border-t border-[#E5D7EE] text-xs text-[#5E4B6E]">
+          Recuerda adjuntar el PDF antes de presionar enviar.
         </div>
       </div>
 
@@ -298,7 +288,7 @@ export function VoteChangeGuide({
             <button
               type="submit"
               disabled={submitting}
-              className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-6 py-3 min-h-[44px] rounded-xl bg-[#7A1B3C] text-white text-sm font-semibold hover:bg-[#5E142E] disabled:opacity-50 transition-colors cursor-pointer"
+              className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-6 py-3 min-h-[44px] rounded-xl btn-fe-gradient text-sm font-semibold disabled:opacity-50 cursor-pointer"
             >
               <Send className="w-4 h-4" />
               {submitting ? 'Registrando aviso…' : 'Marcar que inicié mi cambio de voto político'}

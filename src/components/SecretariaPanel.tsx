@@ -31,6 +31,7 @@ import {
   VOTE_CHANGE_STATUS_LABELS,
   type CorrectionRequest,
   type CorrectionStatus,
+  type FieldChangeDiff,
   type ImportBatch,
   type PadronMember,
   type PoliticalVoteRecord,
@@ -43,7 +44,8 @@ import {
   fetchCorrectionRequests,
   fetchImportBatches,
   fetchVoteChangeRequests,
-  reviewCorrectionRequest,
+  normalizeExistingPoliticalVotes,
+  reviewCorrectionRequestBatch,
   reviewVoteChangeRequest,
   seedDemoDataset,
 } from '../services/padronService';
@@ -103,6 +105,10 @@ export function SecretariaPanel({
   const [vpSearch, setVpSearch] = useState('');
   const [vpStatusFilter, setVpStatusFilter] = useState<'todos' | 'en_fe' | 'otros'>('todos');
   const [visibleVpLimit, setVisibleVpLimit] = useState(100);
+  const [vpNormalizeOrder, setVpNormalizeOrder] = useState<
+    'apellidos_nombres' | 'nombres_apellidos'
+  >('apellidos_nombres');
+  const [normalizingVp, setNormalizingVp] = useState(false);
   const [expandedMemberRut, setExpandedMemberRut] = useState<string | null>(null);
   const [adminNotes, setAdminNotes] = useState<Record<string, string>>({});
   const [busyId, setBusyId] = useState<string | null>(null);
@@ -278,26 +284,33 @@ export function SecretariaPanel({
     }
   };
 
-  const handleReviewCorrection = async (
-    req: CorrectionRequest,
+  const handleReviewCorrectionGroup = async (
+    group: {
+      groupKey: string;
+      rutFormateado: string;
+      requests: CorrectionRequest[];
+      mergedChanges: Record<string, FieldChangeDiff>;
+      latestNote: string;
+    },
     newStatus: CorrectionStatus,
     applyToPadron: boolean
   ) => {
     if (!user?.email) return;
-    setBusyId(req.id);
+    setBusyId(group.groupKey);
     setActionMsg('');
     try {
-      await reviewCorrectionRequest({
-        request: req,
+      await reviewCorrectionRequestBatch({
+        requests: group.requests,
+        mergedChanges: group.mergedChanges,
         newStatus,
-        notaAdmin: adminNotes[req.id] ?? req.notaAdmin,
+        notaAdmin: adminNotes[group.groupKey] ?? group.latestNote,
         adminEmail: user.email,
         applyToPadron,
       });
       setActionMsg(
         newStatus === 'aprobada'
-          ? `Solicitud de ${req.rutFormateado} aprobada y aplicada al padrón.`
-          : `Solicitud de ${req.rutFormateado} marcada como ${CORRECTION_STATUS_LABELS[newStatus].toLowerCase()}.`
+          ? `Modificación de ${group.rutFormateado} aprobada y aplicada al padrón.`
+          : `Modificación de ${group.rutFormateado} marcada como ${CORRECTION_STATUS_LABELS[newStatus].toLowerCase()}.`
       );
       await loadAllAdminData();
     } catch (err) {
@@ -334,9 +347,9 @@ export function SecretariaPanel({
     }
   };
 
-  const filteredCorrections = useMemo(() => {
+  const groupedCorrections = useMemo(() => {
     const q = corrSearch.trim().toLowerCase();
-    return corrections.filter((c) => {
+    const filtered = corrections.filter((c) => {
       if (corrFilter !== 'todas' && c.status !== corrFilter) return false;
       if (!q) return true;
       return (
@@ -345,6 +358,55 @@ export function SecretariaPanel({
         c.nombreReferencia.toLowerCase().includes(q) ||
         c.mailContacto.toLowerCase().includes(q)
       );
+    });
+
+    const buckets = new Map<string, CorrectionRequest[]>();
+    for (const req of filtered) {
+      const groupKey = `${req.rutKey}::${req.status}`;
+      const list = buckets.get(groupKey) ?? [];
+      list.push(req);
+      buckets.set(groupKey, list);
+    }
+
+    return Array.from(buckets.entries()).map(([groupKey, list]) => {
+      // Ordenar de más antigua a más reciente para preservar oldValue inicial y newValue final
+      const chronological = [...list].sort((a, b) => {
+        const ta = a.createdAt?.toMillis?.() ?? 0;
+        const tb = b.createdAt?.toMillis?.() ?? 0;
+        return ta - tb;
+      });
+      const mergedChanges: Record<string, FieldChangeDiff> = {};
+      const commentsSet = new Set<string>();
+      for (const req of chronological) {
+        for (const [fieldKey, diff] of Object.entries(req.changes)) {
+          if (mergedChanges[fieldKey]) {
+            mergedChanges[fieldKey] = {
+              label: diff.label,
+              oldValue: mergedChanges[fieldKey].oldValue,
+              newValue: diff.newValue,
+            };
+          } else {
+            mergedChanges[fieldKey] = { ...diff };
+          }
+        }
+        const trimmedComment = req.comentario?.trim();
+        if (trimmedComment) commentsSet.add(trimmedComment);
+      }
+      const latest = chronological[chronological.length - 1];
+      return {
+        groupKey,
+        rutKey: latest.rutKey,
+        rutFormateado: latest.rutFormateado,
+        nombreReferencia: latest.nombreReferencia,
+        mailContacto: latest.mailContacto,
+        tipo: latest.tipo,
+        status: latest.status,
+        createdAt: latest.createdAt,
+        latestNote: latest.notaAdmin,
+        requests: chronological,
+        mergedChanges,
+        mergedComments: Array.from(commentsSet),
+      };
     });
   }, [corrections, corrFilter, corrSearch]);
 
@@ -408,11 +470,36 @@ export function SecretariaPanel({
     });
   }, [vpRecords, vpSearch, vpStatusFilter]);
 
+  const nonStrictVpCount = useMemo(
+    () => vpRecords.filter((rec) => rec.nameKey.split('_').filter(Boolean).length !== 3).length,
+    [vpRecords]
+  );
+
+  const handleNormalizeVpRecords = async () => {
+    setNormalizingVp(true);
+    setActionMsg('');
+    setDataError('');
+    try {
+      const res = await normalizeExistingPoliticalVotes(vpRecords, vpNormalizeOrder);
+      setActionMsg(
+        `Nómina de voto político normalizada: ${res.actualizados} registros limpiados al formato de 3 palabras${res.eliminados > 0 ? `, ${res.eliminados} claves antiguas reemplazadas` : ''}${res.omitidos > 0 ? ` y ${res.omitidos} omitidos por tener menos de 3 palabras` : ''}.`
+      );
+      await loadAllAdminData();
+    } catch (err) {
+      console.error(err);
+      setDataError('No pudimos normalizar la nómina de voto político.');
+    } finally {
+      setNormalizingVp(false);
+    }
+  };
+
   const votoPoliticoCount = vpRecords.length;
 
   const kpis = useMemo(() => {
     const rutPorVerificar = members.filter(isMemberRutUnverified).length;
-    const pendientesCorr = corrections.filter((c) => c.status === 'pendiente').length;
+    const pendientesCorr = new Set(
+      corrections.filter((c) => c.status === 'pendiente').map((c) => c.rutKey)
+    ).size;
     const iniciadosVoto = voteChanges.filter(
       (v) => v.status === 'iniciado' || v.status === 'en_revision'
     ).length;
@@ -438,37 +525,38 @@ export function SecretariaPanel({
   if (!user) {
     return (
       <main className="max-w-lg mx-auto px-4 py-10 sm:py-16">
-        <div className="bg-white border border-[#E5D9DF] rounded-2xl overflow-hidden">
-          <div className="relative h-40 sm:h-44 bg-gradient-to-br from-[#230B1A] via-[#4C1736] to-[#7A1B3C]">
+        <div className="card-fe-glass rounded-2xl overflow-hidden">
+          <div className="relative h-40 sm:h-44 bg-gradient-to-br from-[#3B0764] via-[#9B1C6F] to-[#C81E4B]">
             <img
               src="/assets/aistudio/152c3ef7-feff-40b9-a204-08ac5fa2c8c4_5ba20dd6.jpeg"
               alt="Equipo y militantes del Frente Estudiantil"
               referrerPolicy="no-referrer"
               className="absolute inset-0 w-full h-full object-cover object-[50%_38%]"
             />
-            <div className="absolute inset-0 bg-gradient-to-t from-[#230B1A]/90 via-[#361128]/30 to-transparent" />
+            <div className="absolute inset-0 bg-gradient-to-tr from-[#3B0764]/88 via-[#86198F]/42 to-[#E11D48]/35" />
+            <div className="absolute inset-0 bg-gradient-to-t from-[#1F102E]/88 via-transparent to-transparent" />
             <div className="relative h-full px-6 flex flex-col justify-end pb-4 text-white">
-              <p className="text-xs font-medium text-[#F3DCE7]">Acceso restringido</p>
+              <p className="text-xs font-medium text-[#FCE7F3]">Acceso restringido</p>
               <h1 className="font-display text-2xl font-bold leading-tight">
                 Secretaría General
               </h1>
             </div>
           </div>
           <div className="p-6 sm:p-8 space-y-5">
-            <p className="text-sm text-[#614E59] leading-relaxed">
+            <p className="text-sm text-[#5E4B6E] leading-relaxed">
               Ingresa con la cuenta autorizada para administrar el Padrón Nacional, cargar nóminas
               Excel/CSV, revisar correcciones y exportar solicitudes de cambio de voto político.
             </p>
 
             {authError && (
-              <p className="text-sm text-[#7A1B3C] bg-[#FAF0F3] border border-[#DFB3C2] rounded-xl px-4 py-3">
+              <p className="text-sm text-[#9F1239] bg-[#FFF1F5] border border-[#F3B8C8] rounded-xl px-4 py-3">
                 {authError}
               </p>
             )}
 
             <form onSubmit={handleCredentialsSignIn} className="space-y-4">
               <div className="space-y-1.5">
-                <label htmlFor="admin-user" className="text-xs font-semibold text-[#361128] block">
+                <label htmlFor="admin-user" className="text-xs font-semibold text-[#311450] block">
                   Usuario o correo
                 </label>
                 <input
@@ -480,12 +568,12 @@ export function SecretariaPanel({
                     setAuthError('');
                     setUsernameInput(e.target.value);
                   }}
-                  className="w-full min-h-[46px] px-3.5 rounded-xl border border-[#D4C3CC] bg-[#FAF7F9] text-sm text-[#1D0E18] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#7A1B3C] focus-visible:bg-white"
+                  className="w-full min-h-[46px] px-3.5 rounded-xl border border-[#D9C6E8] bg-[#FAF6FD] text-sm text-[#1F102E] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#7C3AED] focus-visible:bg-white"
                 />
               </div>
 
               <div className="space-y-1.5">
-                <label htmlFor="admin-pass" className="text-xs font-semibold text-[#361128] block">
+                <label htmlFor="admin-pass" className="text-xs font-semibold text-[#311450] block">
                   Contraseña
                 </label>
                 <input
@@ -497,14 +585,14 @@ export function SecretariaPanel({
                     setAuthError('');
                     setPasswordInput(e.target.value);
                   }}
-                  className="w-full min-h-[46px] px-3.5 rounded-xl border border-[#D4C3CC] bg-[#FAF7F9] text-sm text-[#1D0E18] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#7A1B3C] focus-visible:bg-white"
+                  className="w-full min-h-[46px] px-3.5 rounded-xl border border-[#D9C6E8] bg-[#FAF6FD] text-sm text-[#1F102E] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#7C3AED] focus-visible:bg-white"
                 />
               </div>
 
               <button
                 type="submit"
                 disabled={signingIn}
-                className="w-full inline-flex items-center justify-center gap-2.5 min-h-[48px] px-5 rounded-xl bg-[#4C1736] text-white text-sm font-semibold hover:bg-[#361128] disabled:opacity-60 transition-colors cursor-pointer"
+                className="w-full inline-flex items-center justify-center gap-2.5 min-h-[48px] px-5 rounded-xl btn-fe-gradient text-sm font-semibold disabled:opacity-60 cursor-pointer"
               >
                 <Lock className="w-4 h-4" />
                 {signingIn ? 'Ingresando…' : 'Ingresar a Secretaría General'}
@@ -606,10 +694,10 @@ export function SecretariaPanel({
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
         {/* Sidebar on Desktop / Horizontal Scroll Tabs on Mobile */}
         <aside className="lg:col-span-3 lg:sticky lg:top-24 space-y-4">
-          <div className="bg-white border border-[#E5D9DF] rounded-2xl p-4 space-y-4">
-            <div className="pb-3 border-b border-[#F0E7EC]">
-              <p className="text-xs font-semibold text-[#7A1B3C]">Secretaría General</p>
-              <p className="text-sm font-medium text-[#1D0E18] truncate mt-0.5">{user.email}</p>
+          <div className="card-fe-glass rounded-2xl p-4 space-y-4">
+            <div className="pb-3 border-b border-[#EFE4F5]">
+              <p className="text-xs font-semibold fe-gradient-text">Secretaría General</p>
+              <p className="text-sm font-medium text-[#1F102E] truncate mt-0.5">{user.email}</p>
             </div>
 
             <nav className="flex lg:flex-col gap-1 overflow-x-auto pb-1 lg:pb-0">
@@ -621,10 +709,10 @@ export function SecretariaPanel({
                     key={item.id}
                     type="button"
                     onClick={() => setActiveTab(item.id)}
-                    className={`flex items-center justify-between gap-2 px-3.5 py-2.5 min-h-[44px] rounded-xl text-sm font-medium transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                    className={`flex items-center justify-between gap-2 px-3.5 py-2.5 min-h-[44px] rounded-xl text-sm font-medium transition-all whitespace-nowrap shrink-0 cursor-pointer ${
                       active
-                        ? 'bg-[#4C1736] text-white'
-                        : 'text-[#614E59] hover:bg-[#F3ECF0] hover:text-[#1D0E18]'
+                        ? 'btn-fe-gradient'
+                        : 'text-[#5E4B6E] hover:bg-[#F3E9F9] hover:text-[#1F102E]'
                     }`}
                   >
                     <span className="flex items-center gap-2.5">
@@ -634,7 +722,7 @@ export function SecretariaPanel({
                     {typeof item.count === 'number' && item.count > 0 && (
                       <span
                         className={`font-mono text-xs tabular-nums ${
-                          active ? 'text-[#F3DCE7]' : 'text-[#7A1B3C]'
+                          active ? 'text-[#FCE7F3]' : 'text-[#9F1239]'
                         }`}
                       >
                         {item.count}
@@ -837,111 +925,134 @@ export function SecretariaPanel({
                 </div>
               </div>
 
-              {filteredCorrections.length === 0 ? (
+              {groupedCorrections.length === 0 ? (
                 <div className="bg-white border border-[#E5D9DF] rounded-2xl p-8 text-center text-sm text-[#614E59]">
                   No hay solicitudes de corrección que coincidan con el filtro seleccionado.
                 </div>
               ) : (
                 <div className="space-y-4">
-                  {filteredCorrections.map((req) => (
-                    <article
-                      key={req.id}
-                      className="bg-white border border-[#E5D9DF] rounded-2xl p-5 sm:p-6 space-y-4"
-                    >
-                      <div className="flex flex-wrap items-start justify-between gap-3 pb-3 border-b border-[#F0E7EC]">
-                        <div className="space-y-1">
-                          <div className="flex flex-wrap items-center gap-x-2 text-xs text-[#614E59]">
-                            <span className="font-semibold text-[#7A1B3C]">
-                              {req.tipo === 'incorporacion' ? 'Incorporación' : 'Corrección'}
-                            </span>
-                            <span aria-hidden="true">·</span>
-                            <span>{CORRECTION_STATUS_LABELS[req.status]}</span>
-                            <span aria-hidden="true">·</span>
-                            <span>{formatDateCL(req.createdAt)}</span>
-                          </div>
-                          <h3 className="font-display text-lg font-semibold text-[#1D0E18]">
-                            {req.nombreReferencia}
-                          </h3>
-                          <p className="text-xs font-mono tabular-nums text-[#614E59]">
-                            {req.rutFormateado}
-                            {req.mailContacto ? ` · ${req.mailContacto}` : ''}
-                          </p>
-                        </div>
-                        <span className="font-mono text-xs text-[#614E59]">{req.id}</span>
-                      </div>
-
-                      <div className="divide-y divide-[#F0E7EC]">
-                        {Object.entries(req.changes).map(([fieldKey, diff]) => {
-                          const isBirthDate = fieldKey === 'fechaNacimiento';
-                          const oldDisplay = isBirthDate
-                            ? formatBirthDateCL(diff.oldValue)
-                            : diff.oldValue;
-                          const newDisplay = isBirthDate
-                            ? formatBirthDateCL(diff.newValue)
-                            : diff.newValue;
-                          return (
-                            <div
-                              key={fieldKey}
-                              className="py-2 flex flex-col sm:flex-row sm:items-center justify-between gap-1 text-sm"
-                            >
-                              <span className="font-medium text-[#361128]">{diff.label}</span>
-                              <div className="flex flex-wrap items-center gap-2 text-xs sm:text-sm">
-                                <span className="text-[#614E59] line-through">{oldDisplay}</span>
-                                <ArrowRight className="w-3.5 h-3.5 text-[#7A1B3C]" />
-                                <span className="font-semibold text-[#7A1B3C]">{newDisplay}</span>
-                              </div>
+                  {groupedCorrections.map((group) => {
+                    const mergedEntries = Object.entries(group.mergedChanges);
+                    return (
+                      <article
+                        key={group.groupKey}
+                        className="bg-white border border-[#E5D9DF] rounded-2xl p-5 sm:p-6 space-y-4"
+                      >
+                        <div className="flex flex-wrap items-start justify-between gap-3 pb-3 border-b border-[#F0E7EC]">
+                          <div className="space-y-1">
+                            <div className="flex flex-wrap items-center gap-x-2 text-xs text-[#614E59]">
+                              <span className="font-semibold text-[#7A1B3C]">
+                                {group.tipo === 'incorporacion' ? 'Incorporación' : 'Corrección'}
+                              </span>
+                              <span aria-hidden="true">·</span>
+                              <span>{CORRECTION_STATUS_LABELS[group.status]}</span>
+                              <span aria-hidden="true">·</span>
+                              <span>
+                                {mergedEntries.length}{' '}
+                                {mergedEntries.length === 1
+                                  ? 'campo modificado'
+                                  : 'campos modificados'}
+                              </span>
+                              {group.requests.length > 1 && (
+                                <>
+                                  <span aria-hidden="true">·</span>
+                                  <span>{group.requests.length} envíos consolidados</span>
+                                </>
+                              )}
+                              <span aria-hidden="true">·</span>
+                              <span>{formatDateCL(group.createdAt)}</span>
                             </div>
-                          );
-                        })}
-                      </div>
-
-                      {req.comentario && (
-                        <p className="text-sm text-[#361128] bg-[#FAF7F9] border border-[#F0E7EC] rounded-xl px-3.5 py-2.5">
-                          {req.comentario}
-                        </p>
-                      )}
-
-                      <div className="space-y-3 pt-2">
-                        <input
-                          type="text"
-                          value={adminNotes[req.id] ?? req.notaAdmin}
-                          onChange={(e) =>
-                            setAdminNotes((prev) => ({ ...prev, [req.id]: e.target.value }))
-                          }
-                          placeholder="Nota interna de Secretaría General (opcional)"
-                          className="w-full min-h-[40px] px-3.5 rounded-xl border border-[#E5D9DF] bg-[#FAF7F9] text-sm text-[#1D0E18] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#7A1B3C]"
-                        />
-
-                        <div className="flex flex-wrap items-center gap-2.5">
-                          <button
-                            type="button"
-                            disabled={busyId === req.id}
-                            onClick={() => void handleReviewCorrection(req, 'aprobada', true)}
-                            className="inline-flex items-center gap-1.5 px-4 py-2 min-h-[40px] rounded-xl bg-[#166534] text-white text-xs sm:text-sm font-medium hover:bg-[#14532D] disabled:opacity-50 cursor-pointer"
-                          >
-                            <CheckCircle2 className="w-4 h-4" />
-                            Aprobar y aplicar al padrón
-                          </button>
-                          <button
-                            type="button"
-                            disabled={busyId === req.id}
-                            onClick={() => void handleReviewCorrection(req, 'resuelta', false)}
-                            className="inline-flex items-center gap-1.5 px-4 py-2 min-h-[40px] rounded-xl border border-[#E5D9DF] bg-white text-xs sm:text-sm font-medium text-[#361128] hover:bg-[#F3ECF0] disabled:opacity-50 cursor-pointer"
-                          >
-                            Marcar resuelta
-                          </button>
-                          <button
-                            type="button"
-                            disabled={busyId === req.id}
-                            onClick={() => void handleReviewCorrection(req, 'rechazada', false)}
-                            className="inline-flex items-center gap-1.5 px-4 py-2 min-h-[40px] rounded-xl border border-[#DFB3C2] bg-[#FAF0F3] text-xs sm:text-sm font-medium text-[#7A1B3C] hover:bg-[#F5E1E8] disabled:opacity-50 cursor-pointer"
-                          >
-                            Rechazar
-                          </button>
+                            <h3 className="font-display text-lg font-semibold text-[#1D0E18]">
+                              {group.nombreReferencia}
+                            </h3>
+                            <p className="text-xs font-mono tabular-nums text-[#614E59]">
+                              {group.rutFormateado}
+                              {group.mailContacto ? ` · ${group.mailContacto}` : ''}
+                            </p>
+                          </div>
+                          <span className="font-mono text-xs text-[#614E59]">
+                            {group.requests[group.requests.length - 1]?.id}
+                          </span>
                         </div>
-                      </div>
-                    </article>
-                  ))}
+
+                        <div className="divide-y divide-[#F0E7EC]">
+                          {mergedEntries.map(([fieldKey, diff]) => {
+                            const isBirthDate = fieldKey === 'fechaNacimiento';
+                            const oldDisplay = isBirthDate
+                              ? formatBirthDateCL(diff.oldValue)
+                              : diff.oldValue;
+                            const newDisplay = isBirthDate
+                              ? formatBirthDateCL(diff.newValue)
+                              : diff.newValue;
+                            return (
+                              <div
+                                key={fieldKey}
+                                className="py-2 flex flex-col sm:flex-row sm:items-center justify-between gap-1 text-sm"
+                              >
+                                <span className="font-medium text-[#361128]">{diff.label}</span>
+                                <div className="flex flex-wrap items-center gap-2 text-xs sm:text-sm">
+                                  <span className="text-[#614E59] line-through">{oldDisplay}</span>
+                                  <ArrowRight className="w-3.5 h-3.5 text-[#7A1B3C]" />
+                                  <span className="font-semibold text-[#7A1B3C]">{newDisplay}</span>
+                                </div>
+                              </div>
+                            );
+                          })}
+                        </div>
+
+                        {group.mergedComments.length > 0 && (
+                          <div className="text-sm text-[#361128] bg-[#FAF7F9] border border-[#F0E7EC] rounded-xl px-3.5 py-2.5 space-y-1.5">
+                            {group.mergedComments.map((comment, idx) => (
+                              <p key={idx}>{comment}</p>
+                            ))}
+                          </div>
+                        )}
+
+                        <div className="space-y-3 pt-2">
+                          <input
+                            type="text"
+                            value={adminNotes[group.groupKey] ?? group.latestNote}
+                            onChange={(e) =>
+                              setAdminNotes((prev) => ({
+                                ...prev,
+                                [group.groupKey]: e.target.value,
+                              }))
+                            }
+                            placeholder="Nota interna de Secretaría General (opcional)"
+                            className="w-full min-h-[40px] px-3.5 rounded-xl border border-[#E5D9DF] bg-[#FAF7F9] text-sm text-[#1D0E18] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#7A1B3C]"
+                          />
+
+                          <div className="flex flex-wrap items-center gap-2.5">
+                            <button
+                              type="button"
+                              disabled={busyId === group.groupKey}
+                              onClick={() => void handleReviewCorrectionGroup(group, 'aprobada', true)}
+                              className="inline-flex items-center gap-1.5 px-4 py-2 min-h-[40px] rounded-xl bg-[#166534] text-white text-xs sm:text-sm font-medium hover:bg-[#14532D] disabled:opacity-50 cursor-pointer"
+                            >
+                              <CheckCircle2 className="w-4 h-4" />
+                              Aprobar y aplicar al padrón
+                            </button>
+                            <button
+                              type="button"
+                              disabled={busyId === group.groupKey}
+                              onClick={() => void handleReviewCorrectionGroup(group, 'resuelta', false)}
+                              className="inline-flex items-center gap-1.5 px-4 py-2 min-h-[40px] rounded-xl border border-[#E5D9DF] bg-white text-xs sm:text-sm font-medium text-[#361128] hover:bg-[#F3ECF0] disabled:opacity-50 cursor-pointer"
+                            >
+                              Marcar resuelta
+                            </button>
+                            <button
+                              type="button"
+                              disabled={busyId === group.groupKey}
+                              onClick={() => void handleReviewCorrectionGroup(group, 'rechazada', false)}
+                              className="inline-flex items-center gap-1.5 px-4 py-2 min-h-[40px] rounded-xl border border-[#DFB3C2] bg-[#FAF0F3] text-xs sm:text-sm font-medium text-[#7A1B3C] hover:bg-[#F5E1E8] disabled:opacity-50 cursor-pointer"
+                            >
+                              Rechazar
+                            </button>
+                          </div>
+                        </div>
+                      </article>
+                    );
+                  })}
                 </div>
               )}
             </div>
@@ -1258,6 +1369,50 @@ export function SecretariaPanel({
           {/* TAB: PANEL VP (PADRÓN DE VOTOS POLÍTICOS) */}
           {activeTab === 'panel_vp' && (
             <div className="space-y-4">
+              {nonStrictVpCount > 0 && (
+                <div className="rounded-2xl border border-[#FCD34D] bg-[#FFFBEB] p-4 flex flex-col md:flex-row md:items-center justify-between gap-3">
+                  <div className="flex items-start gap-2.5 text-sm text-[#78350F]">
+                    <AlertTriangle className="w-5 h-5 text-[#B45309] shrink-0 mt-0.5" />
+                    <div className="space-y-0.5">
+                      <p className="font-semibold">
+                        Hay {nonStrictVpCount}{' '}
+                        {nonStrictVpCount === 1
+                          ? 'registro con nombre completo antiguo'
+                          : 'registros con nombre completo antiguo'}
+                      </p>
+                      <p className="text-xs text-[#92400E]">
+                        Límpialos automáticamente al formato exacto Primer Apellido, Segundo
+                        Apellido y Primer Nombre (mayúsculas y sin tildes) para habilitar la
+                        búsqueda.
+                      </p>
+                    </div>
+                  </div>
+                  <div className="flex flex-wrap items-center gap-2 shrink-0">
+                    <select
+                      aria-label="Orden actual de los nombres en la nómina"
+                      value={vpNormalizeOrder}
+                      onChange={(e) =>
+                        setVpNormalizeOrder(
+                          e.target.value as 'apellidos_nombres' | 'nombres_apellidos'
+                        )
+                      }
+                      className="min-h-[38px] px-3 rounded-lg border border-[#F59E0B] bg-white text-xs text-[#78350F]"
+                    >
+                      <option value="apellidos_nombres">Apellidos primero</option>
+                      <option value="nombres_apellidos">Nombres primero</option>
+                    </select>
+                    <button
+                      type="button"
+                      disabled={normalizingVp}
+                      onClick={() => void handleNormalizeVpRecords()}
+                      className="px-4 py-2 min-h-[38px] rounded-lg bg-[#B45309] text-white text-xs font-semibold hover:bg-[#92400E] disabled:opacity-50 cursor-pointer whitespace-nowrap"
+                    >
+                      {normalizingVp ? 'Limpiando nómina…' : 'Limpiar y normalizar'}
+                    </button>
+                  </div>
+                </div>
+              )}
+
               <div className="flex flex-col sm:flex-row gap-3 justify-between">
                 <div className="relative flex-1">
                   <Search className="w-4 h-4 text-[#614E59] absolute left-3 top-1/2 -translate-y-1/2" />

@@ -8,11 +8,12 @@ import {
 } from '../types/padron';
 import { buildPadronDocumentKey, isValidRut } from './rut';
 import {
-  buildCanonicalNameKey,
+  buildStrictVoteKey,
   formatDateCL,
   normalizeDateToISO,
   normalizeUpperNoAccents,
   sanitizeSpreadsheetCell,
+  toStrictVoteLookupName,
 } from './text';
 
 export interface ParsedSpreadsheet {
@@ -43,11 +44,11 @@ export interface PadronImportPreviewRow {
 
 export interface VotePreviewMapping {
   nombreCol: string;
+  nameOrder: 'apellidos_nombres' | 'nombres_apellidos';
   splitNameCols?: {
     apellidoPaterno: string;
     apellidoMaterno: string;
     primerNombre: string;
-    segundoNombre: string;
   };
   frenteCol: string;
   estadoCol: string;
@@ -57,6 +58,7 @@ export interface VotePreviewMapping {
 
 export interface VoteImportPreviewRow {
   rowNumber: number;
+  rawNombre: string;
   nameKey: string;
   nombreNormalizado: string;
   enFrenteEstudiantil: boolean;
@@ -303,26 +305,31 @@ export function buildVotePreview(
 ): VoteImportPreviewRow[] {
   const seenKeys = new Set<string>();
 
+  const firstCoreToken = (raw: string): string => {
+    const cleaned = toStrictVoteLookupName(raw, 'apellidos_nombres');
+    return cleaned.split(' ').filter(Boolean)[0] ?? '';
+  };
+
   return rows.map((row, idx) => {
-    let rawName = '';
+    let rawNombre = '';
+    let strictName = '';
     if (mapping.splitNameCols) {
-      const { apellidoPaterno, apellidoMaterno, primerNombre, segundoNombre } =
-        mapping.splitNameCols;
-      rawName = [
-        apellidoPaterno ? row[apellidoPaterno] ?? '' : '',
-        apellidoMaterno ? row[apellidoMaterno] ?? '' : '',
-        primerNombre ? row[primerNombre] ?? '' : '',
-        segundoNombre ? row[segundoNombre] ?? '' : '',
-      ]
-        .map((s) => s.trim())
-        .filter(Boolean)
-        .join(' ');
+      const { apellidoPaterno, apellidoMaterno, primerNombre } = mapping.splitNameCols;
+      const rawPat = apellidoPaterno ? row[apellidoPaterno] ?? '' : '';
+      const rawMat = apellidoMaterno ? row[apellidoMaterno] ?? '' : '';
+      const rawNom = primerNombre ? row[primerNombre] ?? '' : '';
+      rawNombre = [rawPat, rawMat, rawNom].map((s) => s.trim()).filter(Boolean).join(' ');
+      const pat = firstCoreToken(rawPat);
+      const mat = firstCoreToken(rawMat);
+      const nom = firstCoreToken(rawNom);
+      strictName = [pat, mat, nom].filter(Boolean).join(' ');
     } else {
-      rawName = mapping.nombreCol ? row[mapping.nombreCol] ?? '' : '';
+      rawNombre = (mapping.nombreCol ? row[mapping.nombreCol] ?? '' : '').trim();
+      strictName = toStrictVoteLookupName(rawNombre, mapping.nameOrder);
     }
 
-    const nombreNormalizado = normalizeUpperNoAccents(rawName).slice(0, 160);
-    const nameKey = buildCanonicalNameKey(rawName);
+    const nombreNormalizado = strictName.slice(0, 160);
+    const nameKey = buildStrictVoteKey(strictName);
     const rawEstado = mapping.estadoCol ? row[mapping.estadoCol] ?? '' : '';
     const rawFrente = mapping.frenteCol ? row[mapping.frenteCol] ?? '' : '';
     const rawRegion = mapping.regionCol ? row[mapping.regionCol] ?? '' : '';
@@ -351,11 +358,12 @@ export function buildVotePreview(
       nameKey.length > 160 ||
       !/^[A-Z0-9_]+$/.test(nameKey)
     ) {
-      error = 'Nombre inválido o vacío';
+      error = 'Requiere primer apellido, segundo apellido y primer nombre';
     }
 
     return {
       rowNumber: idx + 2,
+      rawNombre,
       nameKey,
       nombreNormalizado,
       enFrenteEstudiantil,

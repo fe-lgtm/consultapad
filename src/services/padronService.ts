@@ -39,9 +39,9 @@ import type {
 } from '../utils/excel';
 import { formatRut, isValidRut, normalizeQueryRutKey } from '../utils/rut';
 import {
-  buildCanonicalNameKey,
-  buildNameLookupKeys,
+  buildStrictVoteKey,
   normalizeUpperNoAccents,
+  toStrictVoteLookupName,
 } from '../utils/text';
 import { DEMO_PADRON_MEMBERS, DEMO_VOTE_RECORDS } from '../data/demoData';
 
@@ -73,40 +73,23 @@ export async function lookupMemberByRut(rawRut: string): Promise<PadronMember | 
 
 /**
  * Consulta puntual exclusivamente en el Padrón de Voto Político (/votoPolitico)
- * soportando orden "APELLIDO_PATERNO APELLIDO_MATERNO PRIMER_NOMBRE SEGUNDO_NOMBRE"
- * y "NOMBRES APELLIDOS" en un chequeo paralelo tolerante a fallos.
+ * usando únicamente PRIMER_APELLIDO SEGUNDO_APELLIDO PRIMER_NOMBRE
+ * (en MAYÚSCULAS y SIN TILDES).
  */
 export async function lookupPoliticalVoteByName(
-  fullName: string
+  strictQuery: string
 ): Promise<PoliticalVoteRecord | null> {
-  const keys = buildNameLookupKeys(fullName).filter(
-    (k) => k.length >= 2 && k.length <= 160 && /^[A-Z0-9_]+$/.test(k)
-  );
-  if (keys.length === 0) return null;
+  const key = buildStrictVoteKey(strictQuery);
+  if (!key || key.length < 2 || key.length > 160 || !/^[A-Z0-9_]+$/.test(key)) {
+    return null;
+  }
+  const path = `votoPolitico/${key}`;
   try {
-    const settled = await Promise.allSettled(
-      keys.map((key) => getDoc(doc(db, 'votoPolitico', key)))
-    );
-    const hits: PoliticalVoteRecord[] = [];
-    for (const item of settled) {
-      if (item.status === 'fulfilled' && item.value.exists()) {
-        hits.push(item.value.data() as PoliticalVoteRecord);
-      }
-    }
-    if (hits.length === 0) {
-      const firstRejected = settled.find((s) => s.status === 'rejected');
-      if (firstRejected && firstRejected.status === 'rejected') {
-        handleFirestoreError(
-          firstRejected.reason,
-          OperationType.GET,
-          `votoPolitico/${keys[0]}`
-        );
-      }
-      return null;
-    }
-    return hits.find((h) => h.enFrenteEstudiantil) ?? hits[0];
+    const snap = await getDoc(doc(db, 'votoPolitico', key));
+    if (!snap.exists()) return null;
+    return snap.data() as PoliticalVoteRecord;
   } catch (error) {
-    handleFirestoreError(error, OperationType.GET, `votoPolitico/${keys[0]}`);
+    handleFirestoreError(error, OperationType.GET, path);
   }
 }
 
@@ -401,6 +384,99 @@ export async function reviewCorrectionRequest(params: {
   }
 }
 
+/**
+ * Revisa en una sola acción todas las solicitudes de corrección agrupadas de un mismo usuario (rutKey).
+ * Aplica los cambios consolidados una sola vez en /padron/{rutKey} y actualiza cada documento del grupo.
+ */
+export async function reviewCorrectionRequestBatch(params: {
+  requests: CorrectionRequest[];
+  mergedChanges: Record<string, FieldChangeDiff>;
+  newStatus: CorrectionStatus;
+  notaAdmin: string;
+  adminEmail: string;
+  applyToPadron: boolean;
+}): Promise<void> {
+  if (params.requests.length === 0) return;
+  const primaryReq = params.requests[params.requests.length - 1];
+  const reqPath = `correctionRequests/${primaryReq.id}`;
+  try {
+    if (params.newStatus === 'aprobada' && params.applyToPadron) {
+      const padronRef = doc(db, 'padron', primaryReq.rutKey);
+      const existingSnap = await getDoc(padronRef);
+      const fieldUpdates: Partial<PadronFields> = {};
+      for (const field of PADRON_FIELDS) {
+        const diff = params.mergedChanges[field.key];
+        if (diff) {
+          fieldUpdates[field.key] = diff.newValue.slice(0, field.maxLength);
+        }
+      }
+
+      if (existingSnap.exists()) {
+        const updatePayload: Record<string, string | boolean | FieldValue> = {
+          ...fieldUpdates,
+          updatedAt: serverTimestamp(),
+        };
+        if (fieldUpdates.nombre) {
+          updatePayload.nombreNormalizado = normalizeUpperNoAccents(fieldUpdates.nombre).slice(
+            0,
+            160
+          );
+        }
+        if (fieldUpdates.rut) {
+          const validNew = isValidRut(fieldUpdates.rut);
+          updatePayload.rut = validNew ? formatRut(fieldUpdates.rut) : fieldUpdates.rut.slice(0, 32);
+          updatePayload.rutVerificado = validNew;
+          updatePayload.rutAlerta = validNew ? '' : 'Dígito verificador no coincide';
+        }
+        await updateDoc(padronRef, updatePayload);
+      } else {
+        const defaults: PadronFields = {
+          region: fieldUpdates.region ?? '',
+          nombre: fieldUpdates.nombre ?? primaryReq.nombreReferencia,
+          pronombres: fieldUpdates.pronombres ?? '',
+          tipoInstitucion: fieldUpdates.tipoInstitucion ?? '',
+          casaEstudios: fieldUpdates.casaEstudios ?? '',
+          carreraNivel: fieldUpdates.carreraNivel ?? '',
+          generacion: fieldUpdates.generacion ?? '',
+          cargoInterno: fieldUpdates.cargoInterno ?? '',
+          cargoExterno: fieldUpdates.cargoExterno ?? '',
+          rut: formatRut(primaryReq.rutKey),
+          mail: fieldUpdates.mail ?? primaryReq.mailContacto,
+          telefonoContacto: fieldUpdates.telefonoContacto ?? '',
+          fechaNacimiento: fieldUpdates.fechaNacimiento ?? '',
+          comunaResidencia: fieldUpdates.comunaResidencia ?? '',
+          comunaElectoral: fieldUpdates.comunaElectoral ?? '',
+          contactoEmergencia: fieldUpdates.contactoEmergencia ?? '',
+        };
+        await setDoc(padronRef, {
+          rutKey: primaryReq.rutKey,
+          ...defaults,
+          nombreNormalizado: normalizeUpperNoAccents(defaults.nombre).slice(0, 160),
+          votoPoliticoEstado: 'desconocido' as VotoPoliticoEstado,
+          votoPoliticoDetalle: 'Pendiente de verificación',
+          createdAt: serverTimestamp(),
+          updatedAt: serverTimestamp(),
+        });
+      }
+    }
+
+    const batch = writeBatch(db);
+    const notaClean = params.notaAdmin.trim().slice(0, 1000);
+    const reviewerClean = params.adminEmail.slice(0, 160);
+    for (const req of params.requests) {
+      batch.update(doc(db, 'correctionRequests', req.id), {
+        status: params.newStatus,
+        notaAdmin: notaClean,
+        reviewedBy: reviewerClean,
+        updatedAt: serverTimestamp(),
+      });
+    }
+    await batch.commit();
+  } catch (error) {
+    handleFirestoreError(error, OperationType.UPDATE, reqPath);
+  }
+}
+
 export async function reviewVoteChangeRequest(params: {
   id: string;
   newStatus: VoteChangeStatus;
@@ -521,11 +597,12 @@ export async function importPadronRows(params: {
       }
 
       if (params.updateVotesFromFile && row.votoPoliticoEstado !== 'desconocido') {
-        const nameKey = buildCanonicalNameKey(row.fields.nombre);
+        const strictName = toStrictVoteLookupName(row.fields.nombre, 'nombres_apellidos');
+        const nameKey = buildStrictVoteKey(strictName);
         if (nameKey.length >= 2 && nameKey.length <= 160 && /^[A-Z0-9_]+$/.test(nameKey)) {
           batch.set(doc(db, 'votoPolitico', nameKey), {
             nameKey,
-            nombreNormalizado: row.nombreNormalizado,
+            nombreNormalizado: strictName.slice(0, 160),
             enFrenteEstudiantil: row.votoPoliticoEstado === 'en_fe',
             frenteActual: row.votoPoliticoDetalle.slice(0, 160),
             region: (row.fields.region ?? '').trim().slice(0, 120),
@@ -619,6 +696,95 @@ export async function importPoliticalVoteRows(params: {
   }
 
   return { nuevos: validRows.length, duplicados, eliminados };
+}
+
+/**
+ * Limpia y reindexa en lotes los registros ya existentes en /votoPolitico
+ * al formato estricto PRIMER_APELLIDO SEGUNDO_APELLIDO PRIMER_NOMBRE (3 palabras, mayúsculas y sin tildes).
+ */
+export async function normalizeExistingPoliticalVotes(
+  records: PoliticalVoteRecord[],
+  order: 'apellidos_nombres' | 'nombres_apellidos'
+): Promise<{ actualizados: number; eliminados: number; omitidos: number }> {
+  const toWrite = new Map<
+    string,
+    {
+      nameKey: string;
+      nombreNormalizado: string;
+      enFrenteEstudiantil: boolean;
+      frenteActual: string;
+      region: string;
+      fuente: string;
+    }
+  >();
+  const toDeleteKeys = new Set<string>();
+  let omitidos = 0;
+
+  for (const rec of records) {
+    const cleanName = toStrictVoteLookupName(rec.nombreNormalizado, order);
+    const newKey = buildStrictVoteKey(cleanName);
+    if (!newKey || newKey.length < 2 || newKey.length > 160 || !/^[A-Z0-9_]+$/.test(newKey)) {
+      omitidos += 1;
+      continue;
+    }
+    if (newKey === rec.nameKey && cleanName === rec.nombreNormalizado) {
+      continue;
+    }
+
+    const existingTarget = toWrite.get(newKey);
+    if (!existingTarget || (!existingTarget.enFrenteEstudiantil && rec.enFrenteEstudiantil)) {
+      toWrite.set(newKey, {
+        nameKey: newKey,
+        nombreNormalizado: cleanName.slice(0, 160),
+        enFrenteEstudiantil: rec.enFrenteEstudiantil,
+        frenteActual: (rec.frenteActual || '').slice(0, 160),
+        region: (rec.region || '').trim().slice(0, 120),
+        fuente: (rec.fuente || 'Normalización Panel VP').slice(0, 120),
+      });
+    }
+    if (newKey !== rec.nameKey) {
+      toDeleteKeys.add(rec.nameKey);
+    }
+  }
+
+  const writeList = Array.from(toWrite.values());
+  const CHUNK_SIZE = 200;
+  for (let i = 0; i < writeList.length; i += CHUNK_SIZE) {
+    const chunk = writeList.slice(i, i + CHUNK_SIZE);
+    const batch = writeBatch(db);
+    for (const item of chunk) {
+      batch.set(doc(db, 'votoPolitico', item.nameKey), {
+        ...item,
+        updatedAt: serverTimestamp(),
+      });
+    }
+    try {
+      await batch.commit();
+    } catch (error) {
+      handleFirestoreError(error, OperationType.WRITE, 'votoPolitico');
+    }
+  }
+
+  // Solo borramos claves antiguas que NO hayan quedado como destino válido
+  const deleteList = Array.from(toDeleteKeys).filter((k) => !toWrite.has(k));
+  for (let i = 0; i < deleteList.length; i += CHUNK_SIZE) {
+    const chunk = deleteList.slice(i, i + CHUNK_SIZE);
+    const batch = writeBatch(db);
+    for (const oldKey of chunk) {
+      batch.delete(doc(db, 'votoPolitico', oldKey));
+    }
+    try {
+      await batch.commit();
+    } catch (error) {
+      handleFirestoreError(error, OperationType.DELETE, 'votoPolitico');
+    }
+  }
+
+  return {
+    actualizados: writeList.length,
+    eliminados: deleteList.length,
+    omitidos,
+  };
 }
 
 /**

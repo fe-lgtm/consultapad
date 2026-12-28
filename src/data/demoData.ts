@@ -1,8 +1,8 @@
 import { computeRutDv, formatRut, normalizeRutKey } from '../utils/rut';
 import {
-  buildCanonicalNameKey,
+  buildStrictVoteKey,
   normalizeUpperNoAccents,
-  toApellidosNombres,
+  toStrictVoteLookupName,
 } from '../utils/text';
 import type { PadronFields, VotoPoliticoEstado } from '../types/padron';
 
@@ -224,17 +224,22 @@ export const DEMO_PADRON_MEMBERS: DemoSeedMember[] = RAW_DEMO_MEMBERS.map((m) =>
 });
 
 export const DEMO_VOTE_RECORDS: DemoSeedVote[] = [
-  ...DEMO_PADRON_MEMBERS.filter((m) => m.votoPoliticoEstado !== 'desconocido').map((m) => ({
-    nameKey: buildCanonicalNameKey(m.nombre),
-    nombreNormalizado: toApellidosNombres(m.nombre),
-    enFrenteEstudiantil: m.votoPoliticoEstado === 'en_fe',
-    frenteActual: m.votoPoliticoDetalle,
-    region: m.region,
-    fuente: 'Nómina de demostración',
-  })),
+  ...DEMO_PADRON_MEMBERS.filter((m) => m.votoPoliticoEstado !== 'desconocido').map((m) => {
+    const strictName = toStrictVoteLookupName(m.nombre, 'nombres_apellidos');
+    return {
+      nameKey: buildStrictVoteKey(strictName),
+      nombreNormalizado: strictName,
+      enFrenteEstudiantil: m.votoPoliticoEstado === 'en_fe',
+      frenteActual: m.votoPoliticoDetalle,
+      region: m.region,
+      fuente: 'Nómina de demostración',
+    };
+  }),
   {
-    nameKey: buildCanonicalNameKey('Valentina Ignacia Díaz Ríos'),
-    nombreNormalizado: toApellidosNombres('Valentina Ignacia Díaz Ríos'),
+    nameKey: buildStrictVoteKey(
+      toStrictVoteLookupName('Valentina Ignacia Díaz Ríos', 'nombres_apellidos')
+    ),
+    nombreNormalizado: toStrictVoteLookupName('Valentina Ignacia Díaz Ríos', 'nombres_apellidos'),
     enFrenteEstudiantil: true,
     frenteActual: 'Frente Estudiantil',
     region: 'Biobío',

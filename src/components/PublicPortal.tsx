@@ -35,7 +35,7 @@ import {
   formatBirthDateCL,
   INCORPORACION_FORM_URL,
   normalizeUpperNoAccents,
-  toApellidosNombres,
+  toStrictVoteLookupName,
 } from '../utils/text';
 import { lookupMemberByRut, lookupPoliticalVoteByName } from '../services/padronService';
 import { CorrectionForm } from './CorrectionForm';
@@ -114,11 +114,11 @@ export function PublicPortal() {
       setMember(found);
       setQueriedRut(found?.rut || formatted);
       if (found) {
-        const formattedVoteName = toApellidosNombres(found.nombre);
+        const formattedVoteName = toStrictVoteLookupName(found.nombre, 'nombres_apellidos');
         setDoubleCheckInput(formattedVoteName);
         // Cruce automático exclusivamente contra el Padrón de Voto Político (/votoPolitico)
         try {
-          const voteMatch = await lookupPoliticalVoteByName(found.nombre);
+          const voteMatch = await lookupPoliticalVoteByName(formattedVoteName);
           setVoteResult(voteMatch);
         } catch {
           // Si falla el cruce automático secundario, permitimos doble chequeo manual
@@ -146,9 +146,11 @@ export function PublicPortal() {
     setVoteError('');
     const candidateName = (submittedDraft.nombre || member?.nombre || '').trim();
     if (candidateName && !voteCheckedManually) {
+      const strictCandidate = toStrictVoteLookupName(candidateName, 'nombres_apellidos');
+      setDoubleCheckInput(strictCandidate);
       setCheckingVote(true);
       try {
-        const freshMatch = await lookupPoliticalVoteByName(candidateName);
+        const freshMatch = await lookupPoliticalVoteByName(strictCandidate);
         setVoteResult(freshMatch);
         setShowManualDoubleCheck(!freshMatch?.enFrenteEstudiantil);
       } catch {
@@ -167,8 +169,11 @@ export function PublicPortal() {
     e.preventDefault();
     setVoteError('');
     const normalized = normalizeUpperNoAccents(doubleCheckInput);
-    if (normalized.length < 4) {
-      setVoteError('Escribe tus apellidos y nombres completos.');
+    const tokens = normalized.split(' ').filter(Boolean);
+    if (tokens.length !== 3) {
+      setVoteError(
+        'Ingresa únicamente tu primer apellido, segundo apellido y primer nombre (3 palabras, en mayúsculas y sin tildes).'
+      );
       return;
     }
     setDoubleCheckInput(normalized);
@@ -238,18 +243,21 @@ export function PublicPortal() {
         className="min-h-[calc(100vh-8rem)] flex items-center justify-center px-4 py-10 sm:py-16"
       >
         <div className="w-full max-w-xl space-y-6">
-          {/* Compact banner with real community photo */}
-          <div className="relative h-48 sm:h-60 rounded-2xl overflow-hidden border border-[#E5D9DF] bg-gradient-to-br from-[#230B1A] via-[#4C1736] to-[#7A1B3C]">
+          {/* Compact banner with real community photo and rojimorado duotone wash */}
+          <div className="relative h-52 sm:h-64 rounded-2xl overflow-hidden border border-[#DFC1E6]/80 bg-gradient-to-br from-[#3B0764] via-[#9B1C6F] to-[#C81E4B] shadow-[0_24px_60px_-24px_rgba(91,33,182,0.45)]">
             <img
               src="/assets/aistudio/152c3ef7-feff-40b9-a204-08ac5fa2c8c4_5ba20dd6.jpeg"
               alt="Militantes del Frente Estudiantil reunidos con pañuelos rojimorados"
               referrerPolicy="no-referrer"
               className="absolute inset-0 w-full h-full object-cover object-[50%_38%]"
             />
-            <div className="absolute inset-0 bg-gradient-to-t from-[#230B1A]/90 via-[#361128]/30 to-transparent" />
-            <div className="relative h-full px-5 sm:px-6 flex flex-col justify-end pb-4 sm:pb-5 text-white">
-              <p className="text-xs font-medium text-[#F3DCE7]">Secretaría General</p>
-              <h1 className="font-display text-2xl sm:text-3xl font-bold leading-tight">
+            <div className="absolute inset-0 bg-gradient-to-tr from-[#3B0764]/88 via-[#86198F]/42 to-[#E11D48]/35" />
+            <div className="absolute inset-0 bg-gradient-to-t from-[#1F102E]/88 via-transparent to-transparent" />
+            <div className="relative h-full px-5 sm:px-6 flex flex-col justify-end pb-5 sm:pb-6 text-white">
+              <p className="text-xs font-medium text-[#FCE7F3] tracking-wide">
+                Secretaría General
+              </p>
+              <h1 className="font-display text-3xl sm:text-4xl font-bold leading-tight drop-shadow-sm">
                 Padrón Nacional
               </h1>
             </div>
@@ -258,13 +266,13 @@ export function PublicPortal() {
           {/* Primary focal card: only the RUT search */}
           <form
             onSubmit={handleSearchSubmit}
-            className="bg-white border border-[#E5D9DF] rounded-2xl p-6 sm:p-8 space-y-5"
+            className="card-fe-glass rounded-2xl p-6 sm:p-8 space-y-5"
           >
             <div className="space-y-1.5">
-              <h2 className="font-display text-lg sm:text-xl font-semibold text-[#1D0E18]">
+              <h2 className="font-display text-lg sm:text-xl font-semibold text-[#1F102E]">
                 Consulta tu registro con tu RUT
               </h2>
-              <p className="text-sm text-[#614E59]">
+              <p className="text-sm text-[#5E4B6E]">
                 Desde aquí podrás revisar tus datos, solicitar correcciones y verificar tu voto
                 político si lo necesitas.
               </p>
@@ -272,7 +280,7 @@ export function PublicPortal() {
 
             <div className="space-y-2">
               <div className="flex items-center justify-between gap-2">
-                <label htmlFor="rut-consulta" className="text-xs font-semibold text-[#361128]">
+                <label htmlFor="rut-consulta" className="text-xs font-semibold text-[#311450]">
                   RUT chileno
                 </label>
                 {rutInput.trim().length > 0 && (
@@ -305,12 +313,12 @@ export function PublicPortal() {
                   setRutInput(formatRutInput(e.target.value));
                 }}
                 placeholder="20.456.789-1"
-                className="w-full min-h-[52px] px-4 rounded-xl border border-[#D4C3CC] bg-[#FAF7F9] text-lg font-mono tabular-nums text-[#1D0E18] placeholder:text-[#988490] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#7A1B3C] focus-visible:bg-white transition-colors"
+                className="w-full min-h-[52px] px-4 rounded-xl border border-[#D9C6E8] bg-[#FAF6FD] text-lg font-mono tabular-nums text-[#1F102E] placeholder:text-[#9A85AB] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#7C3AED] focus-visible:bg-white transition-colors"
               />
             </div>
 
             {rutError && (
-              <div className="flex items-start gap-2 text-sm text-[#7A1B3C] bg-[#FAF0F3] border border-[#DFB3C2] rounded-xl px-3.5 py-2.5">
+              <div className="flex items-start gap-2 text-sm text-[#9F1239] bg-[#FFF1F5] border border-[#F3B8C8] rounded-xl px-3.5 py-2.5">
                 <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
                 <span>{rutError}</span>
               </div>
@@ -319,7 +327,7 @@ export function PublicPortal() {
             <button
               type="submit"
               disabled={loadingLookup}
-              className="w-full inline-flex items-center justify-center gap-2 min-h-[50px] px-6 rounded-xl bg-[#7A1B3C] text-white text-sm sm:text-base font-semibold hover:bg-[#5E142E] disabled:opacity-60 transition-colors cursor-pointer"
+              className="w-full inline-flex items-center justify-center gap-2 min-h-[52px] px-6 rounded-xl btn-fe-gradient text-sm sm:text-base font-semibold disabled:opacity-60 cursor-pointer"
             >
               <Search className="w-4 h-4" />
               {loadingLookup ? 'Consultando…' : 'Consultar'}
@@ -361,7 +369,7 @@ export function PublicPortal() {
 
       {/* STEP 2: FICHA RESULTADO */}
       {step === 'ficha' && (
-        <section className="bg-white border border-[#E5D9DF] rounded-2xl p-6 sm:p-8 space-y-6">
+        <section className="card-fe-glass rounded-2xl p-6 sm:p-8 space-y-6">
           {member ? (
             <>
               <div className="space-y-1.5">
@@ -413,8 +421,8 @@ export function PublicPortal() {
                   <CheckCircle2 className="w-5 h-5 text-[#166534] shrink-0 mt-0.5" />
                   <div className="text-sm text-[#14532D]">
                     <p className="font-semibold">
-                      Corrección enviada ({correctionSuccess.count}{' '}
-                      {correctionSuccess.count === 1 ? 'campo' : 'campos'})
+                      1 solicitud de corrección enviada ({correctionSuccess.count}{' '}
+                      {correctionSuccess.count === 1 ? 'campo incluido' : 'campos incluidos'})
                     </p>
                     <p className="text-xs mt-0.5">
                       Folio: <span className="font-mono font-semibold">{correctionSuccess.folio}</span>
@@ -501,7 +509,7 @@ export function PublicPortal() {
                   type="button"
                   disabled={checkingVote}
                   onClick={() => void handleOpenVoteStep()}
-                  className="flex-1 inline-flex items-center justify-center gap-2 min-h-[48px] px-5 rounded-xl bg-[#7A1B3C] text-white text-sm font-semibold hover:bg-[#5E142E] disabled:opacity-60 transition-colors cursor-pointer"
+                  className="flex-1 inline-flex items-center justify-center gap-2 min-h-[48px] px-5 rounded-xl btn-fe-gradient text-sm font-semibold disabled:opacity-60 cursor-pointer"
                 >
                   {checkingVote ? 'Consultando voto…' : 'Verificar mi voto político'}
                   <ArrowRight className="w-4 h-4" />
@@ -512,7 +520,7 @@ export function PublicPortal() {
                     setCorrectionSuccess(null);
                     setStep('corregir');
                   }}
-                  className="inline-flex items-center justify-center gap-2 min-h-[48px] px-5 rounded-xl border border-[#E5D9DF] bg-white text-sm font-medium text-[#361128] hover:bg-[#F3ECF0] transition-colors cursor-pointer"
+                  className="inline-flex items-center justify-center gap-2 min-h-[48px] px-5 rounded-xl border border-[#DFCFEA] bg-white/90 text-sm font-medium text-[#311450] hover:bg-[#F3E9F9] transition-colors cursor-pointer"
                 >
                   <Edit3 className="w-4 h-4" />
                   Corregir datos
@@ -556,7 +564,7 @@ export function PublicPortal() {
                   href={INCORPORACION_FORM_URL}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="w-full inline-flex items-center justify-center gap-2 min-h-[48px] px-5 rounded-xl bg-[#7A1B3C] text-white text-sm font-semibold hover:bg-[#5E142E] transition-colors"
+                  className="w-full inline-flex items-center justify-center gap-2 min-h-[48px] px-5 rounded-xl btn-fe-gradient text-sm font-semibold"
                 >
                   <UserPlus className="w-4 h-4" />
                   Solicitar incorporación en formulario
@@ -566,7 +574,7 @@ export function PublicPortal() {
                   type="button"
                   disabled={checkingVote}
                   onClick={() => void handleOpenVoteStep()}
-                  className="w-full inline-flex items-center justify-center gap-2 min-h-[48px] px-5 rounded-xl border border-[#E5D9DF] bg-white text-sm font-medium text-[#361128] hover:bg-[#F3ECF0] disabled:opacity-60 transition-colors cursor-pointer"
+                  className="w-full inline-flex items-center justify-center gap-2 min-h-[48px] px-5 rounded-xl border border-[#DFCFEA] bg-white/90 text-sm font-medium text-[#311450] hover:bg-[#F3E9F9] disabled:opacity-60 transition-colors cursor-pointer"
                 >
                   {checkingVote ? 'Consultando voto…' : 'Verificar voto político'}
                   <ArrowRight className="w-4 h-4" />
@@ -597,7 +605,7 @@ export function PublicPortal() {
 
       {/* STEP 3: CORRECTION / INCORPORATION FORM */}
       {step === 'corregir' && (
-        <section className="bg-white border border-[#E5D9DF] rounded-2xl p-6 sm:p-8">
+        <section className="card-fe-glass rounded-2xl p-6 sm:p-8">
           <CorrectionForm
             mode={member ? 'correccion' : 'incorporacion'}
             rutFormateado={member?.rut || queriedRut}
@@ -615,7 +623,7 @@ export function PublicPortal() {
 
       {/* STEP 4: POLITICAL VOTE VERIFICATION */}
       {step === 'voto' && (
-        <section className="bg-white border border-[#E5D9DF] rounded-2xl p-6 sm:p-8 space-y-6">
+        <section className="card-fe-glass rounded-2xl p-6 sm:p-8 space-y-6">
           <div className="space-y-1.5">
             <h1 className="font-display text-2xl font-bold text-[#1D0E18]">
               Voto político
@@ -658,7 +666,7 @@ export function PublicPortal() {
                     ? `Cruce exacto en nómina de voto político: ${voteResult?.nombreNormalizado}.`
                     : autoVoteFoundOther
                       ? `Cruce exacto: ${voteResult?.nombreNormalizado} figura en ${voteResult?.frenteActual}.`
-                      : 'Ingresa tu nombre completo tal como aparece en la nómina de votos (apellidos primero, sin tildes).'}
+                      : 'Ingresa únicamente tu primer apellido, segundo apellido y primer nombre (mayúsculas y sin tildes).'}
                 </p>
                 {(autoVoteInFE || autoVoteFoundOther) && (
                   <div className="pt-1 flex items-start gap-1.5 text-xs sm:text-sm text-[#230B1A]">
@@ -712,11 +720,11 @@ export function PublicPortal() {
                   htmlFor="vote-name-check"
                   className="text-sm font-semibold text-[#361128] block"
                 >
-                  Apellido Paterno, Materno, Primer y Segundo Nombre (MAYÚSCULAS y SIN TILDES)
+                  Primer Apellido, Segundo Apellido y Primer Nombre (MAYÚSCULAS y SIN TILDES)
                 </label>
                 <p className="text-xs text-[#614E59]">
-                  El padrón de votos usa este orden, pero nuestro buscador también reconoce si lo
-                  escribes partiendo por tu nombre.
+                  El buscador funciona únicamente con esas 3 palabras, en ese orden y sin segundo
+                  nombre.
                 </p>
               </div>
               <div className="flex flex-col sm:flex-row gap-3">
@@ -728,7 +736,7 @@ export function PublicPortal() {
                     setVoteError('');
                     setDoubleCheckInput(e.target.value.toUpperCase());
                   }}
-                  placeholder="MUNOZ VERA CAMILA SOFIA"
+                  placeholder="MUNOZ VERA CAMILA"
                   className="flex-1 min-h-[48px] px-4 rounded-xl border border-[#D4C3CC] bg-[#FAF7F9] text-sm sm:text-base font-medium uppercase tracking-wide text-[#1D0E18] placeholder:text-[#988490] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#7A1B3C] focus-visible:bg-white"
                 />
                 <button
@@ -827,7 +835,7 @@ export function PublicPortal() {
                 setStep('cambio_voto');
                 window.scrollTo({ top: 0, behavior: 'smooth' });
               }}
-              className="w-full inline-flex items-center justify-center gap-2 min-h-[48px] px-5 rounded-xl bg-[#7A1B3C] text-white text-sm font-semibold hover:bg-[#5E142E] transition-colors cursor-pointer"
+              className="w-full inline-flex items-center justify-center gap-2 min-h-[48px] px-5 rounded-xl btn-fe-gradient text-sm font-semibold cursor-pointer"
             >
               Cambia tu voto político
               <ArrowRight className="w-4 h-4" />
@@ -838,7 +846,7 @@ export function PublicPortal() {
             <button
               type="button"
               onClick={resetToRut}
-              className="w-full inline-flex items-center justify-center min-h-[44px] px-5 rounded-xl border border-[#E5D9DF] bg-white text-sm font-medium text-[#361128] hover:bg-[#F3ECF0] cursor-pointer"
+              className="w-full inline-flex items-center justify-center min-h-[44px] px-5 rounded-xl border border-[#DFCFEA] bg-white/90 text-sm font-medium text-[#311450] hover:bg-[#F3E9F9] transition-colors cursor-pointer"
             >
               Finalizar y consultar otro RUT
             </button>
@@ -848,7 +856,7 @@ export function PublicPortal() {
 
       {/* STEP 5: VOTE CHANGE GUIDE (only rendered when needed!) */}
       {step === 'cambio_voto' && (
-        <section className="bg-white border border-[#E5D9DF] rounded-2xl p-6 sm:p-8 space-y-4">
+        <section className="card-fe-glass rounded-2xl p-6 sm:p-8 space-y-4">
           <div className="space-y-1">
             <h1 className="font-display text-2xl font-bold text-[#230B1A]">
               Cambia tu voto político

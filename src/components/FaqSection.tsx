@@ -68,20 +68,20 @@ export function FaqSection() {
     <section
       id="preguntas-frecuentes"
       aria-labelledby="faq-heading"
-      className="border-t border-[#E5D9DF] bg-[#F6F0F3]"
+      className="relative border-t border-[#E5D7EE]/90 bg-gradient-to-b from-white/45 via-[#F4E9F9]/70 to-[#FBEBF2]/75"
     >
       <div className="max-w-3xl mx-auto px-4 sm:px-6 py-10 sm:py-14 space-y-8">
         {/* Highlighted callout: error / organic contact */}
-        <div className="rounded-2xl border border-[#DFB3C2] bg-[#FAF0F3] p-5 sm:p-6">
+        <div className="rounded-2xl border border-[#DFC1E6] bg-gradient-to-r from-[#FFF1F5]/92 via-[#F9EEFB]/92 to-[#F2EBFF]/92 backdrop-blur-md p-5 sm:p-6 shadow-[0_14px_38px_-22px_rgba(155,28,111,0.35)]">
           <div className="flex items-start gap-3.5">
-            <div className="w-10 h-10 rounded-xl bg-[#7A1B3C] text-white flex items-center justify-center shrink-0">
+            <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-[#C81E4B] via-[#9B1C6F] to-[#5B21B6] text-white flex items-center justify-center shrink-0 shadow-sm">
               <MessageCircleWarning className="w-5 h-5" />
             </div>
             <div className="space-y-1">
-              <h2 className="font-display text-base sm:text-lg font-bold text-[#361128]">
+              <h2 className="font-display text-base sm:text-lg font-bold text-[#311450]">
                 ¿Ocurrió un error? Escríbele a tu encargade orgánico.
               </h2>
-              <p className="text-xs sm:text-sm text-[#614E59] leading-relaxed">
+              <p className="text-xs sm:text-sm text-[#5E4B6E] leading-relaxed">
                 Si tus datos no coinciden, no apareces en el padrón o tienes dudas con tu voto
                 político, contáctate directamente con tu encargade orgánico.
               </p>
@@ -92,16 +92,16 @@ export function FaqSection() {
         {/* FAQ Accordion */}
         <div className="space-y-4">
           <div className="flex items-center gap-2">
-            <HelpCircle className="w-5 h-5 text-[#7A1B3C] shrink-0" />
+            <HelpCircle className="w-5 h-5 text-[#9B1C6F] shrink-0" />
             <h2
               id="faq-heading"
-              className="font-display text-xl sm:text-2xl font-bold text-[#1D0E18]"
+              className="font-display text-xl sm:text-2xl font-bold text-[#1F102E]"
             >
               Preguntas frecuentes
             </h2>
           </div>
 
-          <div className="bg-white border border-[#E5D9DF] rounded-2xl divide-y divide-[#F0E7EC] overflow-hidden">
+          <div className="card-fe-glass rounded-2xl divide-y divide-[#EFE4F5] overflow-hidden">
             {FAQ_ITEMS.map((item) => {
               const isOpen = openId === item.id;
               return (
@@ -111,13 +111,13 @@ export function FaqSection() {
                     aria-expanded={isOpen}
                     aria-controls={`faq-panel-${item.id}`}
                     onClick={() => toggleItem(item.id)}
-                    className="w-full px-5 sm:px-6 py-4 min-h-[56px] flex items-center justify-between gap-4 text-left hover:bg-[#FAF7F9] transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#7A1B3C]"
+                    className="w-full px-5 sm:px-6 py-4 min-h-[56px] flex items-center justify-between gap-4 text-left hover:bg-[#F7EFFB]/70 transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#6D28D9]"
                   >
-                    <span className="font-display text-sm sm:text-base font-semibold text-[#230B1A]">
+                    <span className="font-display text-sm sm:text-base font-semibold text-[#1F102E]">
                       {item.question}
                     </span>
                     <ChevronDown
-                      className={`w-4 h-4 text-[#7A1B3C] shrink-0 transition-transform duration-200 ${
+                      className={`w-4 h-4 text-[#9B1C6F] shrink-0 transition-transform duration-200 ${
                         isOpen ? 'rotate-180' : ''
                       }`}
                     />
@@ -125,7 +125,7 @@ export function FaqSection() {
                   {isOpen && (
                     <div
                       id={`faq-panel-${item.id}`}
-                      className="px-5 sm:px-6 pb-5 pt-0.5 text-sm text-[#4F3B47] leading-relaxed space-y-2.5"
+                      className="px-5 sm:px-6 pb-5 pt-0.5 text-sm text-[#4C395E] leading-relaxed space-y-2.5"
                     >
                       <p>{item.answer}</p>
                       {item.link && (
@@ -133,7 +133,7 @@ export function FaqSection() {
                           href={item.link.href}
                           target={item.link.external ? '_blank' : undefined}
                           rel={item.link.external ? 'noopener noreferrer' : undefined}
-                          className="inline-flex items-center gap-1.5 text-sm font-semibold text-[#7A1B3C] hover:text-[#5E142E] underline underline-offset-2"
+                          className="inline-flex items-center gap-1.5 text-sm font-semibold text-[#9F1239] hover:text-[#6D28D9] underline underline-offset-2 transition-colors"
                         >
                           {item.link.label}
                           {item.link.external && <ExternalLink className="w-3.5 h-3.5" />}

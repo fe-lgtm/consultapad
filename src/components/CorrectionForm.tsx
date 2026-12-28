@@ -109,9 +109,9 @@ export function CorrectionForm({
 
   return (
     <form onSubmit={handleSubmit} className="space-y-6">
-      <div className="flex flex-wrap items-start justify-between gap-4 pb-4 border-b border-[#E5D9DF]">
+      <div className="flex flex-wrap items-start justify-between gap-4 pb-4 border-b border-[#E5D7EE]">
         <div>
-          <h3 className="font-display text-xl font-semibold text-[#1D0E18]">
+          <h3 className="font-display text-xl font-semibold text-[#1F102E]">
             {mode === 'correccion'
               ? 'Solicitar corrección de datos'
               : 'Solicitar incorporación al padrón'}
@@ -297,7 +297,7 @@ export function CorrectionForm({
         <button
           type="submit"
           disabled={submitting || changeEntries.length === 0}
-          className="inline-flex items-center justify-center gap-2 px-6 py-3 min-h-[44px] rounded-xl bg-[#7A1B3C] text-white text-sm font-semibold hover:bg-[#5E142E] disabled:opacity-50 disabled:cursor-not-allowed transition-colors cursor-pointer"
+          className="inline-flex items-center justify-center gap-2 px-6 py-3 min-h-[44px] rounded-xl btn-fe-gradient text-sm font-semibold disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
         >
           <Send className="w-4 h-4" />
           {submitting ? 'Enviando solicitud…' : 'Enviar solicitud de corrección'}

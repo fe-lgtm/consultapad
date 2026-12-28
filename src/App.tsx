@@ -91,7 +91,17 @@ export default function App() {
 
   return (
     <ErrorBoundary>
-      <div className="min-h-screen flex flex-col bg-[#FAF7F9] text-[#1D0E18]">
+      <div className="relative min-h-screen flex flex-col bg-fe-canvas text-[#1F102E] overflow-x-clip">
+        {/* Soft ambient diffused red & purple washes */}
+        <div
+          aria-hidden="true"
+          className="pointer-events-none fixed inset-0 overflow-hidden -z-10"
+        >
+          <div className="absolute -top-28 -left-24 w-[28rem] h-[28rem] rounded-full bg-[#E11D48]/14 blur-3xl" />
+          <div className="absolute top-12 -right-28 w-[32rem] h-[32rem] rounded-full bg-[#7C3AED]/16 blur-3xl" />
+          <div className="absolute bottom-24 left-1/3 w-[26rem] h-[26rem] rounded-full bg-[#A21CAF]/10 blur-3xl" />
+        </div>
+
         <Header
           activeView={activeView}
           onNavigate={handleNavigate}
@@ -114,12 +124,12 @@ export default function App() {
 
         <FaqSection />
 
-        <footer className="border-t border-[#E5D9DF] bg-white">
-          <div className="max-w-5xl mx-auto px-4 sm:px-6 py-4 flex flex-col sm:flex-row items-center justify-between gap-2 text-xs text-[#614E59]">
-            <p>Padrón Nacional · Frente Estudiantil</p>
+        <footer className="relative bg-white/80 backdrop-blur-md border-t border-[#E5D7EE]">
+          <div className="max-w-5xl mx-auto px-4 sm:px-6 py-4 flex flex-col sm:flex-row items-center justify-between gap-2 text-xs text-[#5E4B6E]">
+            <p className="font-medium text-[#311450]">Padrón Nacional · Frente Estudiantil</p>
             <a
               href={`mailto:${FE_EMAIL}`}
-              className="font-mono hover:text-[#7A1B3C] transition-colors"
+              className="font-mono hover:text-[#B91C4A] transition-colors"
             >
               {FE_EMAIL}
             </a>

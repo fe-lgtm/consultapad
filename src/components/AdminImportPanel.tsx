@@ -50,10 +50,12 @@ export function AdminImportPanel({
   // Vote-only file mapping
   const [splitVoteName, setSplitVoteName] = useState(false);
   const [voteNombreCol, setVoteNombreCol] = useState('');
+  const [voteNameOrder, setVoteNameOrder] = useState<'apellidos_nombres' | 'nombres_apellidos'>(
+    'apellidos_nombres'
+  );
   const [voteApPaternoCol, setVoteApPaternoCol] = useState('');
   const [voteApMaternoCol, setVoteApMaternoCol] = useState('');
   const [votePrimerNombreCol, setVotePrimerNombreCol] = useState('');
-  const [voteSegundoNombreCol, setVoteSegundoNombreCol] = useState('');
   const [voteFrenteCol, setVoteFrenteCol] = useState('');
   const [voteEstadoCol, setVoteEstadoCol] = useState('');
   const [voteRegionCol, setVoteRegionCol] = useState('');
@@ -92,25 +94,20 @@ export function AdminImportPanel({
         normHeaders.find(
           (h) => h.norm.includes('primer nombre') || h.norm === 'nombre 1' || h.norm === 'nombres'
         )?.raw ?? '';
-      const segNom =
-        normHeaders.find((h) => h.norm.includes('segundo nombre') || h.norm === 'nombre 2')
-          ?.raw ?? '';
-
       if (apPat && (apMat || priNom)) {
         setSplitVoteName(true);
         setVoteApPaternoCol(apPat);
         setVoteApMaternoCol(apMat);
         setVotePrimerNombreCol(priNom);
-        setVoteSegundoNombreCol(segNom);
       } else {
         setSplitVoteName(false);
         setVoteApPaternoCol('');
         setVoteApMaternoCol('');
         setVotePrimerNombreCol('');
-        setVoteSegundoNombreCol('');
       }
 
       setVoteNombreCol(detected.padron.nombre || sheet.headers[0] || '');
+      setVoteNameOrder('apellidos_nombres');
       setVoteFrenteCol(detected.frenteActualCol);
       setVoteEstadoCol(detected.votoPoliticoCol);
       setVoteRegionCol(detected.padron.region || '');
@@ -138,12 +135,12 @@ export function AdminImportPanel({
     if (!parsed || mode !== 'voto_politico') return [];
     return buildVotePreview(parsed.rows, {
       nombreCol: voteNombreCol,
+      nameOrder: voteNameOrder,
       splitNameCols: splitVoteName
         ? {
             apellidoPaterno: voteApPaternoCol,
             apellidoMaterno: voteApMaternoCol,
             primerNombre: votePrimerNombreCol,
-            segundoNombre: voteSegundoNombreCol,
           }
         : undefined,
       frenteCol: voteFrenteCol,
@@ -156,10 +153,10 @@ export function AdminImportPanel({
     mode,
     splitVoteName,
     voteNombreCol,
+    voteNameOrder,
     voteApPaternoCol,
     voteApMaternoCol,
     votePrimerNombreCol,
-    voteSegundoNombreCol,
     voteFrenteCol,
     voteEstadoCol,
     voteRegionCol,
@@ -322,17 +319,17 @@ export function AdminImportPanel({
       </div>
 
       {/* File Dropzone */}
-      <label className="block border border-dashed border-[#C7B0BC] hover:border-[#7A1B3C] bg-white hover:bg-[#FAF7F9] rounded-2xl p-8 text-center transition-colors cursor-pointer">
+      <label className="block border border-dashed border-[#C9A8DF] hover:border-[#9B1C6F] bg-white/80 backdrop-blur-md hover:bg-[#FAF3FD]/90 rounded-2xl p-8 text-center transition-all cursor-pointer shadow-[0_14px_38px_-26px_rgba(91,33,182,0.3)]">
         <input
           type="file"
           accept=".xlsx,.xls,.csv"
           onChange={handleFileChange}
           className="sr-only"
         />
-        <div className="w-12 h-12 rounded-xl bg-[#F3ECF0] text-[#7A1B3C] flex items-center justify-center mx-auto mb-3">
+        <div className="w-12 h-12 rounded-xl bg-gradient-to-br from-[#C81E4B]/14 via-[#9B1C6F]/14 to-[#5B21B6]/16 text-[#9B1C6F] flex items-center justify-center mx-auto mb-3">
           <Upload className="w-6 h-6" />
         </div>
-        <p className="font-display text-lg font-semibold text-[#1D0E18]">
+        <p className="font-display text-lg font-semibold text-[#1F102E]">
           {parsing
             ? 'Analizando archivo…'
             : mode === 'padron'
@@ -701,15 +698,15 @@ export function AdminImportPanel({
                 </label>
 
                 {splitVoteName ? (
-                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                     {[
                       {
-                        label: 'Apellido Paterno',
+                        label: 'Primer Apellido',
                         value: voteApPaternoCol,
                         setter: setVoteApPaternoCol,
                       },
                       {
-                        label: 'Apellido Materno',
+                        label: 'Segundo Apellido',
                         value: voteApMaternoCol,
                         setter: setVoteApMaternoCol,
                       },
@@ -717,11 +714,6 @@ export function AdminImportPanel({
                         label: 'Primer Nombre',
                         value: votePrimerNombreCol,
                         setter: setVotePrimerNombreCol,
-                      },
-                      {
-                        label: 'Segundo Nombre (opc.)',
-                        value: voteSegundoNombreCol,
-                        setter: setVoteSegundoNombreCol,
                       },
                     ].map((colDef) => (
                       <div key={colDef.label} className="flex flex-col gap-1">
@@ -742,25 +734,63 @@ export function AdminImportPanel({
                     ))}
                   </div>
                 ) : (
-                  <div className="flex flex-col gap-1 max-w-md">
-                    <label className="text-xs font-medium text-[#614E59]">
-                      Columna Nombre Completo (Apellidos Nombres) *
-                    </label>
-                    <select
-                      value={voteNombreCol}
-                      onChange={(e) => setVoteNombreCol(e.target.value)}
-                      className="min-h-[40px] px-3 rounded-lg border border-[#E5D9DF] bg-[#FAF7F9] text-sm text-[#1D0E18]"
-                    >
-                      <option value="">— Selecciona —</option>
-                      {parsed.headers.map((header) => (
-                        <option key={header} value={header}>
-                          {header}
-                        </option>
-                      ))}
-                    </select>
-                    <span className="text-[11px] text-[#614E59]">
-                      Cruce automático independiente del orden (apellidos primero o nombres primero).
-                    </span>
+                  <div className="space-y-3">
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-3 items-end">
+                      <div className="flex flex-col gap-1">
+                        <label className="text-xs font-medium text-[#614E59]">
+                          Columna Nombre Completo en tu Excel *
+                        </label>
+                        <select
+                          value={voteNombreCol}
+                          onChange={(e) => setVoteNombreCol(e.target.value)}
+                          className="min-h-[40px] px-3 rounded-lg border border-[#E5D9DF] bg-[#FAF7F9] text-sm text-[#1D0E18]"
+                        >
+                          <option value="">— Selecciona —</option>
+                          {parsed.headers.map((header) => (
+                            <option key={header} value={header}>
+                              {header}
+                            </option>
+                          ))}
+                        </select>
+                      </div>
+                      <div className="flex flex-col gap-1">
+                        <span className="text-xs font-medium text-[#614E59]">
+                          Orden del nombre completo en ese archivo
+                        </span>
+                        <div className="inline-flex items-center gap-1 p-1 rounded-xl bg-[#F3ECF0] border border-[#E5D9DF] self-start">
+                          <button
+                            type="button"
+                            onClick={() => setVoteNameOrder('apellidos_nombres')}
+                            className={`px-3 py-1.5 min-h-[34px] rounded-lg text-xs font-medium transition-colors cursor-pointer whitespace-nowrap ${
+                              voteNameOrder === 'apellidos_nombres'
+                                ? 'bg-white text-[#230B1A] shadow-xs'
+                                : 'text-[#614E59] hover:text-[#230B1A]'
+                            }`}
+                          >
+                            Apellidos primero
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setVoteNameOrder('nombres_apellidos')}
+                            className={`px-3 py-1.5 min-h-[34px] rounded-lg text-xs font-medium transition-colors cursor-pointer whitespace-nowrap ${
+                              voteNameOrder === 'nombres_apellidos'
+                                ? 'bg-white text-[#230B1A] shadow-xs'
+                                : 'text-[#614E59] hover:text-[#230B1A]'
+                            }`}
+                          >
+                            Nombres primero
+                          </button>
+                        </div>
+                      </div>
+                    </div>
+                    <p className="text-[11px] text-[#614E59]">
+                      La plataforma limpia automáticamente el nombre completo (tildes, eñes, comas,
+                      segundos nombres y partículas como DE/DEL/LA) y guarda la clave exacta{' '}
+                      <strong className="font-mono text-[#361128]">
+                        PRIMER_APELLIDO SEGUNDO_APELLIDO PRIMER_NOMBRE
+                      </strong>
+                      .
+                    </p>
                   </div>
                 )}
 
@@ -874,7 +904,8 @@ export function AdminImportPanel({
                 <table className="w-full text-left text-xs sm:text-sm border-collapse">
                   <thead>
                     <tr className="border-b border-[#E5D9DF] text-[#614E59]">
-                      <th className="py-2 pr-4 font-medium">Nombre normalizado</th>
+                      <th className="py-2 pr-4 font-medium">Nombre original (Excel)</th>
+                      <th className="py-2 pr-4 font-medium">Clave limpia (búsqueda VP)</th>
                       <th className="py-2 pr-4 font-medium">Región</th>
                       <th className="py-2 pr-4 font-medium">Frente / Detalle</th>
                       <th className="py-2 pr-4 font-medium">Estado</th>
@@ -883,7 +914,10 @@ export function AdminImportPanel({
                   <tbody className="divide-y divide-[#F0E7EC]">
                     {votePreview.slice(0, 12).map((row) => (
                       <tr key={row.rowNumber}>
-                        <td className="py-2.5 pr-4 font-mono text-xs text-[#1D0E18]">
+                        <td className="py-2.5 pr-4 text-xs text-[#614E59]">
+                          {row.rawNombre || '—'}
+                        </td>
+                        <td className="py-2.5 pr-4 font-mono text-xs font-semibold text-[#1D0E18]">
                           {row.nombreNormalizado || '—'}
                         </td>
                         <td className="py-2.5 pr-4 text-[#614E59]">{row.region || '—'}</td>

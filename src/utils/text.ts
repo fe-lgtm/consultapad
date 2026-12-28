@@ -75,6 +75,89 @@ export function buildNameLookupKeys(raw: string): string[] {
   return Array.from(new Set(candidates.filter((k) => k.length >= 2)));
 }
 
+const NAME_CONNECTOR_PARTICLES = new Set([
+  'DE',
+  'DEL',
+  'LA',
+  'LAS',
+  'LOS',
+  'DA',
+  'DAS',
+  'DO',
+  'DOS',
+  'SAN',
+  'SANTA',
+  'VON',
+  'VAN',
+  'MC',
+  'MAC',
+  'Y',
+]);
+
+function cleanRawNameSegment(raw: string): string[] {
+  const cleaned = String(raw ?? '')
+    .replace(/['’`´]/g, '')
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/[^a-zA-Z0-9\s]/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .toUpperCase();
+  if (!cleaned) return [];
+  return cleaned.split(' ').filter(Boolean);
+}
+
+function stripParticlesIfPossible(tokens: string[], minLength: number): string[] {
+  const filtered = tokens.filter((t) => !NAME_CONNECTOR_PARTICLES.has(t));
+  return filtered.length >= minLength ? filtered : tokens;
+}
+
+/**
+ * Limpia un nombre completo (tildes, eñes, minúsculas, comas, espacios extra, segundos nombres
+ * y partículas compuestas como DE/DEL/LA/LOS) y lo deja estrictamente en el formato:
+ * "PRIMER_APELLIDO SEGUNDO_APELLIDO PRIMER_NOMBRE" (en mayúsculas y sin tildes).
+ */
+export function toStrictVoteLookupName(
+  raw: string,
+  order: 'nombres_apellidos' | 'apellidos_nombres' = 'apellidos_nombres'
+): string {
+  const source = String(raw ?? '').trim();
+  if (!source) return '';
+
+  // Caso con coma: "APELLIDOS, NOMBRES" (siempre inequívoco)
+  if (source.includes(',')) {
+    const [leftRaw, ...restParts] = source.split(',');
+    const rightRaw = restParts.join(' ');
+    const surnameTokens = stripParticlesIfPossible(cleanRawNameSegment(leftRaw), 2);
+    const nameTokens = stripParticlesIfPossible(cleanRawNameSegment(rightRaw), 1);
+    if (surnameTokens.length >= 2 && nameTokens.length >= 1) {
+      return [surnameTokens[0], surnameTokens[1], nameTokens[0]].join(' ');
+    }
+  }
+
+  const rawTokens = cleanRawNameSegment(source);
+  if (rawTokens.length < 3) return rawTokens.join(' ');
+  const tokens = stripParticlesIfPossible(rawTokens, 3);
+
+  if (order === 'apellidos_nombres') {
+    return tokens.slice(0, 3).join(' ');
+  }
+  const apellidoPaterno = tokens[tokens.length - 2];
+  const apellidoMaterno = tokens[tokens.length - 1];
+  const primerNombre = tokens[0];
+  return [apellidoPaterno, apellidoMaterno, primerNombre].join(' ');
+}
+
+/**
+ * Construye la llave estricta de búsqueda de voto político:
+ * exige exactamente 3 palabras (PRIMER_APELLIDO_SEGUNDO_APELLIDO_PRIMER_NOMBRE).
+ */
+export function buildStrictVoteKey(raw: string): string {
+  const tokens = normalizeUpperNoAccents(raw).split(' ').filter(Boolean);
+  if (tokens.length !== 3) return '';
+  return tokens.join('_').slice(0, 160);
+}
+
 /**
  * Enmascara correo electrónico para cuidar la privacidad por defecto en pantalla.
  */
