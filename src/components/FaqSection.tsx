@@ -41,7 +41,7 @@ const FAQ_ITEMS: FaqItem[] = [
     id: 'secundarios-voto',
     question: 'Si soy estudiante secundario/a, ¿tengo voto político?',
     answer:
-      'Solo si eres mayor de edad y cuentas con tu firma ante el Servel. Por defecto, tu voto político queda asignado en la comuna donde votas. Si necesitas cambiarlo al Frente Estudiantil, puedes hacerlo enviando un correo a la DNE con tu certificado de militancia adjunto, siguiendo los pasos que indica esta web.',
+      'Para tener voto político debes contar con tu firma oficial ante el Servel. Por lo tanto, si eres menor de edad no tienes voto político (a no ser que cuentes con tu firma siendo menor de edad). Por defecto, tu voto político queda asignado en la comuna donde votas. Si necesitas cambiarlo al Frente Estudiantil, puedes hacerlo enviando un correo a la DNE con tu certificado de militancia adjunto, siguiendo los pasos que indica esta web.',
   },
   {
     id: 'manejo-datos',

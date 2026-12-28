@@ -11,6 +11,7 @@ import {
   Copy,
   Edit3,
   ExternalLink,
+  Info,
   Mail,
   MapPin,
   Search,
@@ -827,19 +828,95 @@ export function PublicPortal() {
             </div>
           )}
 
-          {/* Next button: ONLY show "Cambia tu voto político" CTA when needed */}
+          {/* Next button: disclaimer + "Cambia tu voto político" CTA only when needed */}
           {voteNotInFE && (
-            <button
-              type="button"
-              onClick={() => {
-                setStep('cambio_voto');
-                window.scrollTo({ top: 0, behavior: 'smooth' });
-              }}
-              className="w-full inline-flex items-center justify-center gap-2 min-h-[48px] px-5 rounded-xl btn-fe-gradient text-sm font-semibold cursor-pointer"
-            >
-              Cambia tu voto político
-              <ArrowRight className="w-4 h-4" />
-            </button>
+            <div className="space-y-4">
+              <div className="rounded-2xl border border-[#DFC1E6] bg-gradient-to-br from-[#FFF1F5]/95 via-[#FAF0FC]/95 to-[#F3ECFF]/95 p-5 sm:p-6 space-y-4 shadow-[0_8px_28px_-12px_rgba(124,29,79,0.16)]">
+                <div className="flex items-start gap-3">
+                  <span className="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-[#C81E4B]/15 to-[#6D28D9]/15 text-[#7C1D4F]">
+                    <Info className="w-4 h-4" />
+                  </span>
+                  <div className="space-y-1">
+                    <h3 className="text-sm sm:text-base font-semibold text-[#1F102E] leading-snug">
+                      Antes de cambiar tu voto político, ten en cuenta esto
+                    </h3>
+                    <p className="text-sm text-[#4A2B5E] leading-relaxed">
+                      El <strong className="font-semibold text-[#1F102E]">voto político</strong> es
+                      el espacio orgánico del Frente Amplio en el que estás habilitade para votar
+                      en las elecciones internas del partido.
+                    </p>
+                  </div>
+                </div>
+
+                <div className="space-y-2.5 pl-0 sm:pl-12 text-sm leading-relaxed text-[#4A2B5E]">
+                  <div className="flex items-start gap-2.5">
+                    <MapPin className="w-4 h-4 shrink-0 text-[#9B1C6F] mt-1" />
+                    <p>
+                      <strong className="font-semibold text-[#1F102E]">
+                        ¿Dónde está actualmente?
+                      </strong>{' '}
+                      Lo más probable es que siga asignado en tu{' '}
+                      <strong className="font-semibold text-[#1F102E]">comuna electoral</strong>{' '}
+                      (donde votas ante el Servel) o en otro frente si te inscribiste allí antes.{' '}
+                      <strong className="font-semibold text-[#1F102E]">
+                        El Frente Estudiantil no sabe exactamente dónde se encuentra hoy
+                      </strong>
+                      : en nuestros registros solo consta si lo tienes en el FE o no.
+                    </p>
+                  </div>
+
+                  <div className="flex items-start gap-2.5">
+                    <AlertCircle className="w-4 h-4 shrink-0 text-[#C81E4B] mt-1" />
+                    <p>
+                      <strong className="font-semibold text-[#1F102E]">
+                        Requisito de firma ante el Servel:
+                      </strong>{' '}
+                      para tener voto político debes contar con tu{' '}
+                      <strong className="font-semibold text-[#1F102E]">
+                        firma oficial ante el Servel
+                      </strong>
+                      . Por lo tanto, si eres menor de edad no tienes voto político (a no ser que
+                      cuentes con tu firma siendo menor de edad).
+                    </p>
+                  </div>
+
+                  <div className="flex items-start gap-2.5">
+                    <ShieldCheck className="w-4 h-4 shrink-0 text-[#6D28D9] mt-1" />
+                    <p>
+                      <strong className="font-semibold text-[#1F102E]">
+                        No es obligatorio, pero hace toda la diferencia.
+                      </strong>{' '}
+                      Puedes seguir participando y militando en el FE aunque no lo cambies, pero{' '}
+                      <strong className="font-semibold text-[#1F102E]">
+                        te recomendamos mucho traer tu voto al Frente Estudiantil
+                      </strong>
+                      . Es la forma de que el estudiantado tenga voz y peso real en el Frente
+                      Amplio: te habilita para{' '}
+                      <strong className="font-semibold text-[#1F102E]">
+                        votar por la Directiva Nacional, el Comité Central y las duplas regionales
+                      </strong>
+                      , decidiendo directamente quiénes lideran y representan nuestro proyecto.
+                    </p>
+                  </div>
+                </div>
+
+                <p className="pl-0 sm:pl-12 text-xs font-medium text-[#7C1D4F]">
+                  Hacer el cambio toma solo unos minutos y aquí mismo te guiamos paso a paso.
+                </p>
+              </div>
+
+              <button
+                type="button"
+                onClick={() => {
+                  setStep('cambio_voto');
+                  window.scrollTo({ top: 0, behavior: 'smooth' });
+                }}
+                className="w-full inline-flex items-center justify-center gap-2 min-h-[48px] px-5 rounded-xl btn-fe-gradient text-sm font-semibold cursor-pointer"
+              >
+                Cambia tu voto político
+                <ArrowRight className="w-4 h-4" />
+              </button>
+            </div>
           )}
 
           {confirmedInFE && (
