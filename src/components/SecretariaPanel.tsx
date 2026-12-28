@@ -1,6 +1,11 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react';
 import type { User } from 'firebase/auth';
-import { signInWithPopup, signInWithRedirect, signOut } from 'firebase/auth';
+import {
+  signInWithEmailAndPassword,
+  signInWithPopup,
+  signInWithRedirect,
+  signOut,
+} from 'firebase/auth';
 import {
   AlertTriangle,
   ArrowRight,
@@ -67,6 +72,8 @@ export function SecretariaPanel({
   const [activeTab, setActiveTab] = useState<AdminTab>('resumen');
   const [authError, setAuthError] = useState(initialAuthError);
   const [signingIn, setSigningIn] = useState(false);
+  const [usernameInput, setUsernameInput] = useState('');
+  const [passwordInput, setPasswordInput] = useState('');
 
   useEffect(() => {
     if (initialAuthError) {
@@ -136,6 +143,56 @@ export function SecretariaPanel({
       void loadAllAdminData();
     }
   }, [authReady, isAuthorizedAdmin, loadAllAdminData]);
+
+  const resolveLoginEmail = (raw: string): string => {
+    const cleaned = raw.trim().toLowerCase().replace(/\.+$/, '');
+    if (!cleaned) return '';
+    if (cleaned.includes('@')) return cleaned;
+    return `${cleaned}@frenteampliochile.cl`;
+  };
+
+  const handleCredentialsSignIn = async (e: FormEvent) => {
+    e.preventDefault();
+    setAuthError('');
+    const email = resolveLoginEmail(usernameInput);
+    if (!email || !passwordInput) {
+      setAuthError('Ingresa tu usuario y contraseña.');
+      return;
+    }
+    setSigningIn(true);
+    try {
+      await signInWithEmailAndPassword(auth, email, passwordInput);
+      setPasswordInput('');
+    } catch (err) {
+      console.error(err);
+      const code =
+        typeof err === 'object' && err !== null && 'code' in err
+          ? String((err as { code?: unknown }).code ?? '')
+          : '';
+      if (
+        code === 'auth/invalid-credential' ||
+        code === 'auth/wrong-password' ||
+        code === 'auth/user-not-found' ||
+        code === 'auth/invalid-email'
+      ) {
+        setAuthError(
+          `Usuario o contraseña incorrectos para ${email}. Verifica que la cuenta exista en Firebase Authentication.`
+        );
+      } else if (code === 'auth/operation-not-allowed') {
+        setAuthError(
+          'El inicio de sesión con usuario/contraseña aún no está activado. Activa «Correo electrónico/Contraseña» en Firebase Console → Authentication → Sign-in method.'
+        );
+      } else if (code === 'auth/too-many-requests') {
+        setAuthError('Demasiados intentos seguidos. Espera unos minutos e intenta nuevamente.');
+      } else if (code === 'auth/network-request-failed') {
+        setAuthError('Error de red al conectar con el servicio de autenticación.');
+      } else {
+        setAuthError(`No pudimos iniciar sesión (${code || 'error desconocido'}).`);
+      }
+    } finally {
+      setSigningIn(false);
+    }
+  };
 
   const handleGoogleRedirectSignIn = async () => {
     setAuthError('');
@@ -408,23 +465,75 @@ export function SecretariaPanel({
               </p>
             )}
 
-            <div className="space-y-2.5">
+            <form onSubmit={handleCredentialsSignIn} className="space-y-4">
+              <div className="space-y-1.5">
+                <label htmlFor="admin-user" className="text-xs font-semibold text-[#361128] block">
+                  Usuario o correo
+                </label>
+                <input
+                  id="admin-user"
+                  type="text"
+                  autoComplete="username"
+                  value={usernameInput}
+                  onChange={(e) => {
+                    setAuthError('');
+                    setUsernameInput(e.target.value);
+                  }}
+                  placeholder="dne.frente"
+                  className="w-full min-h-[46px] px-3.5 rounded-xl border border-[#D4C3CC] bg-[#FAF7F9] text-sm text-[#1D0E18] placeholder:text-[#988490] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#7A1B3C] focus-visible:bg-white"
+                />
+              </div>
+
+              <div className="space-y-1.5">
+                <label htmlFor="admin-pass" className="text-xs font-semibold text-[#361128] block">
+                  Contraseña
+                </label>
+                <input
+                  id="admin-pass"
+                  type="password"
+                  autoComplete="current-password"
+                  value={passwordInput}
+                  onChange={(e) => {
+                    setAuthError('');
+                    setPasswordInput(e.target.value);
+                  }}
+                  placeholder="••••••••"
+                  className="w-full min-h-[46px] px-3.5 rounded-xl border border-[#D4C3CC] bg-[#FAF7F9] text-sm text-[#1D0E18] placeholder:text-[#988490] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#7A1B3C] focus-visible:bg-white"
+                />
+              </div>
+
+              <button
+                type="submit"
+                disabled={signingIn}
+                className="w-full inline-flex items-center justify-center gap-2.5 min-h-[48px] px-5 rounded-xl bg-[#4C1736] text-white text-sm font-semibold hover:bg-[#361128] disabled:opacity-60 transition-colors cursor-pointer"
+              >
+                <Lock className="w-4 h-4" />
+                {signingIn ? 'Ingresando…' : 'Ingresar a Secretaría General'}
+              </button>
+            </form>
+
+            <div className="flex items-center gap-3 text-xs text-[#614E59]">
+              <span className="h-px flex-1 bg-[#E5D9DF]" />
+              <span>o con Google</span>
+              <span className="h-px flex-1 bg-[#E5D9DF]" />
+            </div>
+
+            <div className="flex flex-col sm:flex-row gap-2">
               <button
                 type="button"
                 disabled={signingIn}
                 onClick={handleGoogleSignIn}
-                className="w-full inline-flex items-center justify-center gap-2.5 min-h-[48px] px-5 rounded-xl bg-[#4C1736] text-white text-sm font-semibold hover:bg-[#361128] disabled:opacity-60 transition-colors cursor-pointer"
+                className="flex-1 inline-flex items-center justify-center gap-2 min-h-[42px] px-4 rounded-xl border border-[#E5D9DF] bg-white text-xs font-medium text-[#361128] hover:bg-[#F3ECF0] disabled:opacity-60 transition-colors cursor-pointer"
               >
-                <Lock className="w-4 h-4" />
-                {signingIn ? 'Iniciando sesión…' : 'Ingresar con Google'}
+                Continuar con Google
               </button>
               <button
                 type="button"
                 disabled={signingIn}
                 onClick={() => void handleGoogleRedirectSignIn()}
-                className="w-full inline-flex items-center justify-center gap-2 min-h-[42px] px-4 rounded-xl border border-[#E5D9DF] bg-white text-xs sm:text-sm font-medium text-[#361128] hover:bg-[#F3ECF0] disabled:opacity-60 transition-colors cursor-pointer"
+                className="inline-flex items-center justify-center min-h-[42px] px-4 rounded-xl border border-[#E5D9DF] bg-[#FAF7F9] text-xs font-medium text-[#614E59] hover:text-[#1D0E18] disabled:opacity-60 transition-colors cursor-pointer whitespace-nowrap"
               >
-                ¿No se abre la ventana? Ingresar en esta misma pestaña
+                Misma pestaña
               </button>
             </div>
 
@@ -453,6 +562,12 @@ export function SecretariaPanel({
             <p className="text-sm text-[#614E59] leading-relaxed">
               Iniciaste sesión como <span className="font-mono font-medium text-[#1D0E18]">{user.email}</span>,
               pero esta cuenta no figura autorizada para administrar el Padrón Nacional.
+            </p>
+            <p className="text-xs text-[#614E59] bg-[#FAF7F9] border border-[#E5D9DF] rounded-xl px-3.5 py-2.5 leading-relaxed">
+              Para habilitarla en Firestore, crea el documento{' '}
+              <span className="font-mono text-[#1D0E18]">admins/{user.uid}</span> con los campos{' '}
+              <span className="font-mono">uid</span>, <span className="font-mono">email</span>,{' '}
+              <span className="font-mono">nombre</span> y <span className="font-mono">createdAt</span>.
             </p>
           </div>
           <button
