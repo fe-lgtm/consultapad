@@ -1,6 +1,8 @@
 import { useState, type FormEvent } from 'react';
 import { ArrowRight, CheckCircle2, Lock, Send, X } from 'lucide-react';
 import {
+  getPadronFieldLabel,
+  getPadronFieldPlaceholder,
   PADRON_FIELDS,
   REGIONES_CHILE,
   TIPOS_INSTITUCION,
@@ -62,7 +64,7 @@ export function CorrectionForm({
     const newVal = (draft[field.key] ?? '').trim();
     if (oldVal !== newVal) {
       computedChanges[field.key] = {
-        label: field.label,
+        label: getPadronFieldLabel(field, draft.tipoInstitucion),
         oldValue: oldVal || '—',
         newValue: newVal || '—',
       };
@@ -144,7 +146,7 @@ export function CorrectionForm({
                   htmlFor={`corr-${field.key}`}
                   className="text-xs font-semibold text-[#361128] flex items-center gap-1.5"
                 >
-                  {field.label}
+                  {getPadronFieldLabel(field, draft.tipoInstitucion)}
                   {isRut && <Lock className="w-3 h-3 text-[#614E59]" />}
                 </label>
                 {isRut ? (
@@ -210,7 +212,7 @@ export function CorrectionForm({
                   disabled={isRut}
                   maxLength={field.maxLength}
                   value={draft[field.key]}
-                  placeholder={field.placeholder}
+                  placeholder={getPadronFieldPlaceholder(field, draft.tipoInstitucion)}
                   onChange={(e) =>
                     setDraft((prev) => ({ ...prev, [field.key]: e.target.value }))
                   }

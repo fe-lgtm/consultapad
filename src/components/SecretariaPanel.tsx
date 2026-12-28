@@ -27,6 +27,7 @@ import {
 import { auth, googleProvider, PRIMARY_ADMIN_EMAIL } from '../firebase';
 import {
   CORRECTION_STATUS_LABELS,
+  getPadronFieldLabel,
   PADRON_FIELDS,
   VOTE_CHANGE_STATUS_LABELS,
   type CorrectionRequest,
@@ -1332,7 +1333,9 @@ export function SecretariaPanel({
                                     : m[field.key] || '—';
                                   return (
                                     <div key={field.key}>
-                                      <dt className="text-[#614E59]">{field.label}</dt>
+                                      <dt className="text-[#614E59]">
+                                        {getPadronFieldLabel(field, m.tipoInstitucion)}
+                                      </dt>
                                       <dd
                                         className={`font-medium text-[#1D0E18] break-words ${
                                           isBirthDate ? 'font-mono tabular-nums' : ''

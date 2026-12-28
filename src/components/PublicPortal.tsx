@@ -19,6 +19,8 @@ import {
   UserPlus,
 } from 'lucide-react';
 import {
+  getPadronFieldLabel,
+  isSecundarioInstitution,
   PADRON_FIELDS,
   type PadronFields,
   type PadronMember,
@@ -441,7 +443,9 @@ export function PublicPortal() {
                   </dd>
                 </div>
                 <div>
-                  <dt className="text-xs text-[#614E59]">Carrera o Nivel</dt>
+                  <dt className="text-xs text-[#614E59]">
+                    {isSecundarioInstitution(member.tipoInstitucion) ? 'Nivel' : 'Carrera o Nivel'}
+                  </dt>
                   <dd className="font-medium text-[#1D0E18] mt-0.5">
                     {member.carreraNivel || '—'}
                   </dd>
@@ -484,7 +488,9 @@ export function PublicPortal() {
                   <dl className="rounded-xl bg-[#FAF7F9] border border-[#E5D9DF] p-4 grid grid-cols-1 sm:grid-cols-2 gap-3 text-sm">
                     {PADRON_FIELDS.map((field) => (
                       <div key={field.key}>
-                        <dt className="text-xs text-[#614E59]">{field.label}</dt>
+                        <dt className="text-xs text-[#614E59]">
+                          {getPadronFieldLabel(field, member.tipoInstitucion)}
+                        </dt>
                         <dd
                           className={`font-medium text-[#1D0E18] mt-0.5 break-words ${
                             field.key === 'rut' ||

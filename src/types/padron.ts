@@ -187,7 +187,7 @@ export const PADRON_FIELDS: FieldMeta[] = [
     maxLength: 40,
     placeholder: 'Ej. 2023',
     group: 'estudios',
-    aliases: ['generacion', 'generación', 'anio ingreso', 'cohorte'],
+    aliases: ['generacion', 'generación', 'anio ingreso', 'cohorte', 'anio de egreso', 'año de egreso', 'egreso'],
   },
   {
     key: 'cargoInterno',
@@ -329,3 +329,36 @@ export const VOTE_CHANGE_STATUS_LABELS: Record<VoteChangeStatus, string> = {
   confirmado: 'Confirmado en FE',
   archivado: 'Archivado',
 };
+
+export function isSecundarioInstitution(tipoInstitucion?: string): boolean {
+  const normalized = (tipoInstitucion ?? '')
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .trim();
+  if (!normalized) return false;
+  return (
+    normalized.includes('secundari') ||
+    normalized.includes('ensenanza media') ||
+    normalized.includes('educacion media') ||
+    normalized.includes('liceo') ||
+    normalized.includes('colegio') ||
+    normalized.includes('escolar')
+  );
+}
+
+export function getPadronFieldLabel(field: FieldMeta, tipoInstitucion?: string): string {
+  if (isSecundarioInstitution(tipoInstitucion)) {
+    if (field.key === 'carreraNivel') return 'Nivel';
+    if (field.key === 'generacion') return 'Año de egreso';
+  }
+  return field.label;
+}
+
+export function getPadronFieldPlaceholder(field: FieldMeta, tipoInstitucion?: string): string {
+  if (isSecundarioInstitution(tipoInstitucion)) {
+    if (field.key === 'carreraNivel') return 'Ej. 4° Medio';
+    if (field.key === 'generacion') return 'Ej. 2026';
+  }
+  return field.placeholder;
+}
