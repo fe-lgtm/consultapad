@@ -24,6 +24,7 @@ export interface DemoSeedVote {
   nombreNormalizado: string;
   enFrenteEstudiantil: boolean;
   frenteActual: string;
+  region?: string;
   fuente: string;
 }
 
@@ -228,6 +229,7 @@ export const DEMO_VOTE_RECORDS: DemoSeedVote[] = [
     nombreNormalizado: toApellidosNombres(m.nombre),
     enFrenteEstudiantil: m.votoPoliticoEstado === 'en_fe',
     frenteActual: m.votoPoliticoDetalle,
+    region: m.region,
     fuente: 'Nómina de demostración',
   })),
   {
@@ -235,6 +237,7 @@ export const DEMO_VOTE_RECORDS: DemoSeedVote[] = [
     nombreNormalizado: toApellidosNombres('Valentina Ignacia Díaz Ríos'),
     enFrenteEstudiantil: true,
     frenteActual: 'Frente Estudiantil',
+    region: 'Biobío',
     fuente: 'Doble chequeo nominal',
   },
 ];

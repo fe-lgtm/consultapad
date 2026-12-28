@@ -12,6 +12,7 @@ import {
   Edit3,
   ExternalLink,
   Mail,
+  MapPin,
   Search,
   ShieldCheck,
   UserPlus,
@@ -191,6 +192,20 @@ export function PublicPortal() {
   const confirmedInFE = voteCheckedManually ? manualVoteInFE : autoVoteInFE;
   const voteNotInFE =
     (voteCheckedManually && !manualVoteInFE) || (!voteCheckedManually && autoVoteFoundOther);
+
+  const voteRegionFromNomina = (voteResult?.region || '').trim();
+  const voteRegion =
+    voteRegionFromNomina ||
+    (submittedDraft.region || '').trim() ||
+    (member?.region || '').trim();
+  const voteComunaElectoral =
+    (submittedDraft.comunaElectoral || '').trim() ||
+    (member?.comunaElectoral || '').trim();
+  const voteRegionSource: 'nomina' | 'padron' | 'none' = voteRegionFromNomina
+    ? 'nomina'
+    : voteRegion
+      ? 'padron'
+      : 'none';
 
   const memberRutNeedsReview = Boolean(
     member && (member.rutVerificado === false || !isValidRut(member.rut))
@@ -630,7 +645,7 @@ export function PublicPortal() {
                   }`}
                 />
               )}
-              <div className="text-sm space-y-0.5">
+              <div className="text-sm space-y-1.5 flex-1">
                 <p className="font-semibold text-[#1D0E18]">
                   {autoVoteInFE
                     ? 'Confirmado en Frente Estudiantil'
@@ -645,6 +660,38 @@ export function PublicPortal() {
                       ? `Cruce exacto: ${voteResult?.nombreNormalizado} figura en ${voteResult?.frenteActual}.`
                       : 'Ingresa tu nombre completo tal como aparece en la nómina de votos (apellidos primero, sin tildes).'}
                 </p>
+                {(autoVoteInFE || autoVoteFoundOther) && (
+                  <div className="pt-1 flex items-start gap-1.5 text-xs sm:text-sm text-[#230B1A]">
+                    <MapPin className="w-4 h-4 text-[#7A1B3C] shrink-0 mt-0.5" />
+                    <div>
+                      {voteRegion ? (
+                        <>
+                          <span>
+                            Región de tu voto político:{' '}
+                            <strong className="font-semibold">{voteRegion}</strong>
+                          </span>
+                          {voteComunaElectoral && (
+                            <span className="text-[#614E59]">
+                              {' '}
+                              · Comuna electoral: {voteComunaElectoral}
+                            </span>
+                          )}
+                          {voteRegionSource === 'padron' && (
+                            <span className="block text-xs text-[#614E59] mt-0.5">
+                              Según la región registrada en el Padrón Nacional (el voto político se
+                              establece en la región electoral).
+                            </span>
+                          )}
+                        </>
+                      ) : (
+                        <span className="text-[#614E59]">
+                          Región electoral no informada en el registro. Si necesitas verificarla,
+                          escríbele a tu encargade orgánico.
+                        </span>
+                      )}
+                    </div>
+                  </div>
+                )}
               </div>
             </div>
           )}
@@ -719,7 +766,7 @@ export function PublicPortal() {
               ) : (
                 <AlertCircle className="w-5 h-5 text-[#7A1B3C] shrink-0 mt-0.5" />
               )}
-              <div className="text-sm space-y-0.5">
+              <div className="text-sm space-y-1.5 flex-1">
                 <p
                   className={`font-semibold ${
                     manualVoteInFE ? 'text-[#14532D]' : 'text-[#7A1B3C]'
@@ -736,6 +783,38 @@ export function PublicPortal() {
                       ? `Figura actualmente en: ${voteResult.frenteActual}.`
                       : `No encontramos coincidencias exactas para ${normalizeUpperNoAccents(doubleCheckInput)}.`}
                 </p>
+                {voteResult && (
+                  <div className="pt-1 flex items-start gap-1.5 text-xs sm:text-sm text-[#230B1A]">
+                    <MapPin className="w-4 h-4 text-[#7A1B3C] shrink-0 mt-0.5" />
+                    <div>
+                      {voteRegion ? (
+                        <>
+                          <span>
+                            Región de tu voto político:{' '}
+                            <strong className="font-semibold">{voteRegion}</strong>
+                          </span>
+                          {voteComunaElectoral && (
+                            <span className="text-[#614E59]">
+                              {' '}
+                              · Comuna electoral: {voteComunaElectoral}
+                            </span>
+                          )}
+                          {voteRegionSource === 'padron' && (
+                            <span className="block text-xs text-[#614E59] mt-0.5">
+                              Según la región registrada en el Padrón Nacional (el voto político se
+                              establece en la región electoral).
+                            </span>
+                          )}
+                        </>
+                      ) : (
+                        <span className="text-[#614E59]">
+                          Región electoral no informada en el registro. Si necesitas verificarla,
+                          escríbele a tu encargade orgánico.
+                        </span>
+                      )}
+                    </div>
+                  </div>
+                )}
               </div>
             </div>
           )}

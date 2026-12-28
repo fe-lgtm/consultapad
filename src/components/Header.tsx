@@ -25,10 +25,15 @@ export function Header({ activeView, onNavigate, isAdminSignedIn }: HeaderProps)
             <button
               type="button"
               onClick={() => onNavigate('admin')}
-              className="inline-flex items-center gap-2 px-4 py-2 min-h-[40px] rounded-lg bg-[#4C1736] text-white text-xs sm:text-sm font-medium hover:bg-[#361128] transition-colors whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#7A1B3C] focus-visible:ring-offset-2"
+              aria-label={isAdminSignedIn ? 'Ir al Panel de Secretaría General' : 'Acceso Secretaría General'}
+              className={`inline-flex items-center gap-1 px-2 py-1 rounded text-[11px] font-normal transition-colors whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#7A1B3C]/40 ${
+                isAdminSignedIn
+                  ? 'text-[#614E59] hover:text-[#361128]'
+                  : 'text-[#B8A7B0] hover:text-[#614E59] opacity-55 hover:opacity-100 focus-visible:opacity-100'
+              }`}
             >
-              <Lock className="w-3.5 h-3.5" />
-              {isAdminSignedIn ? 'Panel Secretaría' : 'Ingresa acá'}
+              <Lock className="w-3 h-3" />
+              {isAdminSignedIn ? 'Panel Secretaría' : 'Secretaría'}
             </button>
           ) : (
             <button

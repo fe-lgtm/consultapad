@@ -41,6 +41,7 @@ export interface PoliticalVoteRecord {
   nombreNormalizado: string;
   enFrenteEstudiantil: boolean;
   frenteActual: string;
+  region?: string;
   fuente: string;
   updatedAt?: Timestamp;
 }

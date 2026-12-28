@@ -401,6 +401,7 @@ export function SecretariaPanel({
       return (
         rec.nombreNormalizado.includes(q) ||
         rec.nameKey.includes(q.replace(/\s+/g, '_')) ||
+        (rec.region || '').toUpperCase().includes(q) ||
         rec.frenteActual.toUpperCase().includes(q) ||
         rec.fuente.toUpperCase().includes(q)
       );
@@ -1267,7 +1268,7 @@ export function SecretariaPanel({
                       setVpSearch(e.target.value);
                       setVisibleVpLimit(100);
                     }}
-                    placeholder="Buscar por apellidos, nombres, frente o archivo…"
+                    placeholder="Buscar por apellidos, nombres, región, frente o archivo…"
                     className="w-full min-h-[44px] pl-9 pr-3 rounded-xl border border-[#E5D9DF] bg-white text-sm text-[#1D0E18] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#7A1B3C]"
                   />
                 </div>
@@ -1338,6 +1339,7 @@ export function SecretariaPanel({
                           <tr className="border-b border-[#E5D9DF] bg-[#FAF7F9] text-[#614E59]">
                             <th className="py-3 px-4 font-medium">Nombre registrado</th>
                             <th className="py-3 px-4 font-medium">Estado</th>
+                            <th className="py-3 px-4 font-medium">Región</th>
                             <th className="py-3 px-4 font-medium">Frente / Detalle</th>
                             <th className="py-3 px-4 font-medium">Archivo fuente</th>
                             <th className="py-3 px-4 font-medium">Actualizado</th>
@@ -1355,6 +1357,9 @@ export function SecretariaPanel({
                                 ) : (
                                   <span className="text-[#7A1B3C]">Otro / Sin FE</span>
                                 )}
+                              </td>
+                              <td className="py-3 px-4 text-[#361128]">
+                                {rec.region || '—'}
                               </td>
                               <td className="py-3 px-4 text-[#361128]">
                                 {rec.frenteActual || '—'}

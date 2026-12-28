@@ -56,6 +56,7 @@ export function AdminImportPanel({
   const [voteSegundoNombreCol, setVoteSegundoNombreCol] = useState('');
   const [voteFrenteCol, setVoteFrenteCol] = useState('');
   const [voteEstadoCol, setVoteEstadoCol] = useState('');
+  const [voteRegionCol, setVoteRegionCol] = useState('');
   const [assumeAllFeWhenNoStatus, setAssumeAllFeWhenNoStatus] = useState(true);
 
   const [parsing, setParsing] = useState(false);
@@ -112,6 +113,7 @@ export function AdminImportPanel({
       setVoteNombreCol(detected.padron.nombre || sheet.headers[0] || '');
       setVoteFrenteCol(detected.frenteActualCol);
       setVoteEstadoCol(detected.votoPoliticoCol);
+      setVoteRegionCol(detected.padron.region || '');
       setAssumeAllFeWhenNoStatus(!detected.frenteActualCol && !detected.votoPoliticoCol);
     } catch (err) {
       setError(
@@ -146,6 +148,7 @@ export function AdminImportPanel({
         : undefined,
       frenteCol: voteFrenteCol,
       estadoCol: voteEstadoCol,
+      regionCol: voteRegionCol,
       assumeAllFeWhenNoStatus,
     });
   }, [
@@ -159,6 +162,7 @@ export function AdminImportPanel({
     voteSegundoNombreCol,
     voteFrenteCol,
     voteEstadoCol,
+    voteRegionCol,
     assumeAllFeWhenNoStatus,
   ]);
 
@@ -760,7 +764,7 @@ export function AdminImportPanel({
                   </div>
                 )}
 
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                   <div className="flex flex-col gap-1">
                     <label className="text-xs font-medium text-[#614E59]">
                       Columna Estado / Voto FE (opcional)
@@ -785,6 +789,23 @@ export function AdminImportPanel({
                     <select
                       value={voteFrenteCol}
                       onChange={(e) => setVoteFrenteCol(e.target.value)}
+                      className="min-h-[40px] px-3 rounded-lg border border-[#E5D9DF] bg-[#FAF7F9] text-sm text-[#1D0E18]"
+                    >
+                      <option value="">— Sin mapear —</option>
+                      {parsed.headers.map((header) => (
+                        <option key={header} value={header}>
+                          {header}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                  <div className="flex flex-col gap-1">
+                    <label className="text-xs font-medium text-[#614E59]">
+                      Columna Región electoral (opcional)
+                    </label>
+                    <select
+                      value={voteRegionCol}
+                      onChange={(e) => setVoteRegionCol(e.target.value)}
                       className="min-h-[40px] px-3 rounded-lg border border-[#E5D9DF] bg-[#FAF7F9] text-sm text-[#1D0E18]"
                     >
                       <option value="">— Sin mapear —</option>
@@ -854,6 +875,7 @@ export function AdminImportPanel({
                   <thead>
                     <tr className="border-b border-[#E5D9DF] text-[#614E59]">
                       <th className="py-2 pr-4 font-medium">Nombre normalizado</th>
+                      <th className="py-2 pr-4 font-medium">Región</th>
                       <th className="py-2 pr-4 font-medium">Frente / Detalle</th>
                       <th className="py-2 pr-4 font-medium">Estado</th>
                     </tr>
@@ -864,6 +886,7 @@ export function AdminImportPanel({
                         <td className="py-2.5 pr-4 font-mono text-xs text-[#1D0E18]">
                           {row.nombreNormalizado || '—'}
                         </td>
+                        <td className="py-2.5 pr-4 text-[#614E59]">{row.region || '—'}</td>
                         <td className="py-2.5 pr-4 text-[#614E59]">{row.frenteActual || '—'}</td>
                         <td className="py-2.5 pr-4 font-medium whitespace-nowrap">
                           {row.error ? (

@@ -528,6 +528,7 @@ export async function importPadronRows(params: {
             nombreNormalizado: row.nombreNormalizado,
             enFrenteEstudiantil: row.votoPoliticoEstado === 'en_fe',
             frenteActual: row.votoPoliticoDetalle.slice(0, 160),
+            region: (row.fields.region ?? '').trim().slice(0, 120),
             fuente: params.fileName.slice(0, 120),
             updatedAt: serverTimestamp(),
           });
@@ -589,6 +590,7 @@ export async function importPoliticalVoteRows(params: {
         nombreNormalizado: row.nombreNormalizado,
         enFrenteEstudiantil: row.enFrenteEstudiantil,
         frenteActual: row.frenteActual.slice(0, 160),
+        region: (row.region ?? '').trim().slice(0, 120),
         fuente: params.fileName.slice(0, 120),
         updatedAt: serverTimestamp(),
       });

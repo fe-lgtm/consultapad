@@ -51,6 +51,7 @@ export interface VotePreviewMapping {
   };
   frenteCol: string;
   estadoCol: string;
+  regionCol?: string;
   assumeAllFeWhenNoStatus: boolean;
 }
 
@@ -60,6 +61,7 @@ export interface VoteImportPreviewRow {
   nombreNormalizado: string;
   enFrenteEstudiantil: boolean;
   frenteActual: string;
+  region: string;
   isDuplicateInFile: boolean;
   error?: string;
 }
@@ -323,6 +325,8 @@ export function buildVotePreview(
     const nameKey = buildCanonicalNameKey(rawName);
     const rawEstado = mapping.estadoCol ? row[mapping.estadoCol] ?? '' : '';
     const rawFrente = mapping.frenteCol ? row[mapping.frenteCol] ?? '' : '';
+    const rawRegion = mapping.regionCol ? row[mapping.regionCol] ?? '' : '';
+    const region = rawRegion.trim().slice(0, 120);
     const hasStatusData = Boolean(rawEstado.trim() || rawFrente.trim());
 
     let enFrenteEstudiantil: boolean;
@@ -356,6 +360,7 @@ export function buildVotePreview(
       nombreNormalizado,
       enFrenteEstudiantil,
       frenteActual,
+      region,
       isDuplicateInFile,
       error,
     };

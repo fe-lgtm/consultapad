@@ -6,6 +6,7 @@ import { ErrorBoundary } from './components/ErrorBoundary';
 import { Header, type AppView } from './components/Header';
 import { PublicPortal } from './components/PublicPortal';
 import { SecretariaPanel } from './components/SecretariaPanel';
+import { FaqSection } from './components/FaqSection';
 import { FE_EMAIL } from './utils/text';
 
 export default function App() {
@@ -110,6 +111,8 @@ export default function App() {
             />
           )}
         </div>
+
+        <FaqSection />
 
         <footer className="border-t border-[#E5D9DF] bg-white">
           <div className="max-w-5xl mx-auto px-4 sm:px-6 py-4 flex flex-col sm:flex-row items-center justify-between gap-2 text-xs text-[#614E59]">

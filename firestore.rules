@@ -77,12 +77,13 @@ service cloud.firestore {
       return data.keys().hasAll([
         'nameKey', 'nombreNormalizado', 'enFrenteEstudiantil', 'frenteActual', 'fuente', 'updatedAt'
       ]) && data.keys().hasOnly([
-        'nameKey', 'nombreNormalizado', 'enFrenteEstudiantil', 'frenteActual', 'fuente', 'updatedAt'
+        'nameKey', 'nombreNormalizado', 'enFrenteEstudiantil', 'frenteActual', 'region', 'fuente', 'updatedAt'
       ])
       && isValidNameKey(data.nameKey)
       && data.nombreNormalizado is string && data.nombreNormalizado.size() >= 2 && data.nombreNormalizado.size() <= 160
       && data.enFrenteEstudiantil is bool
       && data.frenteActual is string && data.frenteActual.size() <= 160
+      && (!('region' in data) || (data.region is string && data.region.size() <= 120))
       && data.fuente is string && data.fuente.size() <= 120
       && data.updatedAt is timestamp;
     }
@@ -209,7 +210,7 @@ service cloud.firestore {
         && incoming().nameKey == existing().nameKey
         && incoming().updatedAt == request.time
         && incoming().diff(existing()).affectedKeys().hasOnly([
-          'nombreNormalizado', 'enFrenteEstudiantil', 'frenteActual', 'fuente', 'updatedAt'
+          'nombreNormalizado', 'enFrenteEstudiantil', 'frenteActual', 'region', 'fuente', 'updatedAt'
         ]);
       allow delete: if isAdmin() && isValidNameKey(nameKey);
     }
