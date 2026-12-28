@@ -479,8 +479,7 @@ export function SecretariaPanel({
                     setAuthError('');
                     setUsernameInput(e.target.value);
                   }}
-                  placeholder="dne.frente"
-                  className="w-full min-h-[46px] px-3.5 rounded-xl border border-[#D4C3CC] bg-[#FAF7F9] text-sm text-[#1D0E18] placeholder:text-[#988490] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#7A1B3C] focus-visible:bg-white"
+                  className="w-full min-h-[46px] px-3.5 rounded-xl border border-[#D4C3CC] bg-[#FAF7F9] text-sm text-[#1D0E18] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#7A1B3C] focus-visible:bg-white"
                 />
               </div>
 
@@ -497,8 +496,7 @@ export function SecretariaPanel({
                     setAuthError('');
                     setPasswordInput(e.target.value);
                   }}
-                  placeholder="••••••••"
-                  className="w-full min-h-[46px] px-3.5 rounded-xl border border-[#D4C3CC] bg-[#FAF7F9] text-sm text-[#1D0E18] placeholder:text-[#988490] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#7A1B3C] focus-visible:bg-white"
+                  className="w-full min-h-[46px] px-3.5 rounded-xl border border-[#D4C3CC] bg-[#FAF7F9] text-sm text-[#1D0E18] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#7A1B3C] focus-visible:bg-white"
                 />
               </div>
 
