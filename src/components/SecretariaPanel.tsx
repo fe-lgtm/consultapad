@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import type { User } from 'firebase/auth';
-import { signInWithPopup, signOut } from 'firebase/auth';
+import { signInWithPopup, signInWithRedirect, signOut } from 'firebase/auth';
 import {
   AlertTriangle,
   ArrowRight,
@@ -54,6 +54,7 @@ interface SecretariaPanelProps {
   authReady: boolean;
   isAuthorizedAdmin: boolean;
   checkingAdmin: boolean;
+  initialAuthError?: string;
 }
 
 export function SecretariaPanel({
@@ -61,10 +62,17 @@ export function SecretariaPanel({
   authReady,
   isAuthorizedAdmin,
   checkingAdmin,
+  initialAuthError = '',
 }: SecretariaPanelProps) {
   const [activeTab, setActiveTab] = useState<AdminTab>('resumen');
-  const [authError, setAuthError] = useState('');
+  const [authError, setAuthError] = useState(initialAuthError);
   const [signingIn, setSigningIn] = useState(false);
+
+  useEffect(() => {
+    if (initialAuthError) {
+      setAuthError(initialAuthError);
+    }
+  }, [initialAuthError]);
 
   const [loadingData, setLoadingData] = useState(false);
   const [dataError, setDataError] = useState('');
@@ -129,6 +137,34 @@ export function SecretariaPanel({
     }
   }, [authReady, isAuthorizedAdmin, loadAllAdminData]);
 
+  const handleGoogleRedirectSignIn = async () => {
+    setAuthError('');
+    setSigningIn(true);
+    try {
+      try {
+        window.sessionStorage.setItem('fe_pending_admin_redirect', '1');
+      } catch {
+        // ignore storage errors
+      }
+      await signInWithRedirect(auth, googleProvider);
+    } catch (err) {
+      const code =
+        typeof err === 'object' && err !== null && 'code' in err
+          ? String((err as { code?: unknown }).code ?? '')
+          : '';
+      if (code === 'auth/unauthorized-domain') {
+        setAuthError(
+          `Este dominio (${window.location.hostname}) aún no está autorizado en Firebase. Agrégalo en Firebase Console → Authentication → Settings → Authorized domains.`
+        );
+      } else {
+        setAuthError(
+          `No pudimos iniciar sesión con Google (${code || 'error desconocido'}).`
+        );
+      }
+      setSigningIn(false);
+    }
+  };
+
   const handleGoogleSignIn = async () => {
     setAuthError('');
     setSigningIn(true);
@@ -136,7 +172,27 @@ export function SecretariaPanel({
       await signInWithPopup(auth, googleProvider);
     } catch (err) {
       console.error(err);
-      setAuthError('No pudimos iniciar sesión con Google. Verifica que las ventanas emergentes estén permitidas.');
+      const code =
+        typeof err === 'object' && err !== null && 'code' in err
+          ? String((err as { code?: unknown }).code ?? '')
+          : '';
+      if (code === 'auth/popup-blocked' || code === 'auth/operation-not-supported-in-this-environment') {
+        await handleGoogleRedirectSignIn();
+        return;
+      }
+      if (code === 'auth/unauthorized-domain') {
+        setAuthError(
+          `Este dominio (${window.location.hostname}) aún no está autorizado en Firebase. Agrégalo en Firebase Console → Authentication → Settings → Authorized domains.`
+        );
+      } else if (code === 'auth/popup-closed-by-user' || code === 'auth/cancelled-popup-request') {
+        setAuthError('Cerraste la ventana de Google antes de completar el ingreso.');
+      } else if (code === 'auth/network-request-failed') {
+        setAuthError('Error de red al conectar con Google. Revisa tu conexión e intenta nuevamente.');
+      } else {
+        setAuthError(
+          `No pudimos abrir la ventana emergente de Google (${code || 'bloqueada'}). Usa el botón "Ingresar en esta misma pestaña".`
+        );
+      }
     } finally {
       setSigningIn(false);
     }
@@ -352,15 +408,25 @@ export function SecretariaPanel({
               </p>
             )}
 
-            <button
-              type="button"
-              disabled={signingIn}
-              onClick={handleGoogleSignIn}
-              className="w-full inline-flex items-center justify-center gap-2.5 min-h-[48px] px-5 rounded-xl bg-[#4C1736] text-white text-sm font-semibold hover:bg-[#361128] disabled:opacity-60 transition-colors cursor-pointer"
-            >
-              <Lock className="w-4 h-4" />
-              {signingIn ? 'Iniciando sesión…' : 'Ingresar con Google'}
-            </button>
+            <div className="space-y-2.5">
+              <button
+                type="button"
+                disabled={signingIn}
+                onClick={handleGoogleSignIn}
+                className="w-full inline-flex items-center justify-center gap-2.5 min-h-[48px] px-5 rounded-xl bg-[#4C1736] text-white text-sm font-semibold hover:bg-[#361128] disabled:opacity-60 transition-colors cursor-pointer"
+              >
+                <Lock className="w-4 h-4" />
+                {signingIn ? 'Iniciando sesión…' : 'Ingresar con Google'}
+              </button>
+              <button
+                type="button"
+                disabled={signingIn}
+                onClick={() => void handleGoogleRedirectSignIn()}
+                className="w-full inline-flex items-center justify-center gap-2 min-h-[42px] px-4 rounded-xl border border-[#E5D9DF] bg-white text-xs sm:text-sm font-medium text-[#361128] hover:bg-[#F3ECF0] disabled:opacity-60 transition-colors cursor-pointer"
+              >
+                ¿No se abre la ventana? Ingresar en esta misma pestaña
+              </button>
+            </div>
 
             <p className="text-xs text-[#614E59] border-t border-[#F0E7EC] pt-4 leading-relaxed">
               Cuenta principal habilitada:{' '}

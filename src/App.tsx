@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { onAuthStateChanged, type User } from 'firebase/auth';
+import { getRedirectResult, onAuthStateChanged, type User } from 'firebase/auth';
 import { auth, testConnection } from './firebase';
 import { checkIsAuthorizedAdmin } from './services/padronService';
 import { ErrorBoundary } from './components/ErrorBoundary';
@@ -9,14 +9,54 @@ import { SecretariaPanel } from './components/SecretariaPanel';
 import { FE_EMAIL } from './utils/text';
 
 export default function App() {
-  const [activeView, setActiveView] = useState<AppView>('public');
+  const [activeView, setActiveView] = useState<AppView>(() => {
+    try {
+      if (window.sessionStorage.getItem('fe_pending_admin_redirect') === '1') {
+        return 'admin';
+      }
+    } catch {
+      // ignore storage errors
+    }
+    return 'public';
+  });
   const [user, setUser] = useState<User | null>(null);
   const [authReady, setAuthReady] = useState(false);
   const [isAuthorizedAdmin, setIsAuthorizedAdmin] = useState(false);
   const [checkingAdmin, setCheckingAdmin] = useState(false);
+  const [redirectAuthError, setRedirectAuthError] = useState('');
 
   useEffect(() => {
     void testConnection();
+
+    getRedirectResult(auth)
+      .then((result) => {
+        if (result?.user) {
+          setActiveView('admin');
+        }
+      })
+      .catch((err: unknown) => {
+        const code =
+          typeof err === 'object' && err !== null && 'code' in err
+            ? String((err as { code?: unknown }).code ?? '')
+            : '';
+        if (code === 'auth/unauthorized-domain') {
+          setRedirectAuthError(
+            `Este dominio (${window.location.hostname}) aún no está autorizado en Firebase. Agrégalo en Firebase Console → Authentication → Settings → Authorized domains.`
+          );
+        } else if (code) {
+          setRedirectAuthError(
+            `No pudimos completar el ingreso con Google (${code}).`
+          );
+        }
+      })
+      .finally(() => {
+        try {
+          window.sessionStorage.removeItem('fe_pending_admin_redirect');
+        } catch {
+          // ignore
+        }
+      });
+
     const unsubscribe = onAuthStateChanged(auth, async (nextUser) => {
       setUser(nextUser);
       setAuthReady(true);
@@ -66,6 +106,7 @@ export default function App() {
               authReady={authReady}
               isAuthorizedAdmin={isAuthorizedAdmin}
               checkingAdmin={checkingAdmin}
+              initialAuthError={redirectAuthError}
             />
           )}
         </div>
